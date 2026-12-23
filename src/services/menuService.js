@@ -80,3 +80,9 @@ export function getCategories(items) {
   }
   return Array.from(cats.values());
 }
+
+/**
+ * Ürün damga kazandırıyor mu — bilinen ürünlerde menu-data.js esas alınır, sonradan eklenenlerde kayıttaki değer
+ */
+const KNOWN = new Map(MENU_DATA.flatMap(c => c.items.map(i => [i.name, i.stampEligible ?? c.stampEligible ?? false])));
+export const earnsStamp = (item) => KNOWN.has(item.name) ? KNOWN.get(item.name) : item.stampEligible !== false;

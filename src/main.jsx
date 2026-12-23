@@ -4,6 +4,8 @@ import App from './App.jsx';
 
 const style = document.createElement('style');
 style.textContent = `
+  :root { --vh: 100vh; }
+  @supports (height: 1svh) { :root { --vh: 100svh; } }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
   input, textarea { -webkit-user-select: text; user-select: text; }
@@ -18,6 +20,8 @@ style.textContent = `
     caret-color: #F5F0EB;
   }
   input:focus, textarea:focus { outline: none; }
+  button:focus-visible { outline: 2px solid #F58A48; outline-offset: 2px; }
+  input::placeholder { color: #94867A; }
   canvas { color-scheme: light !important; filter: none !important; -webkit-filter: none !important; mix-blend-mode: normal !important; }
   [data-qr] { color-scheme: light !important; forced-color-adjust: none !important; }
 `;

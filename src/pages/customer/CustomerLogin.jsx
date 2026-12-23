@@ -4,10 +4,8 @@ import { auth, db } from '../../config/firebase.js';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { customerLogin, customerPasswordReset, registerCustomer, authErrorMessage } from '../../services/authService.js';
-import { COLORS, FONTS } from '../../config/constants.js';
+import { T, Header, IconButton, Button, TextButton, Field, Icon, Message, Title, page, SAFE_BOTTOM } from '../../ui/fiore.jsx';
 import { useAuth } from '../../contexts/AuthContext.jsx';
-
-const inputStyle = { width: '100%', padding: '14px', borderRadius: 12, border: `1.5px solid ${COLORS.divider}`, fontSize: 15, fontWeight: 600, boxSizing: 'border-box', outline: 'none', letterSpacing: 0, background: COLORS.warmGray, color: COLORS.fioreBeyaz };
 
 export default function CustomerLogin() {
   const navigate = useNavigate();
@@ -107,104 +105,43 @@ export default function CustomerLogin() {
     setLoading(false);
   };
 
+  const go = (m) => { setMode(m); setError(''); setSuccess(''); window.scrollTo(0, 0); };
+  const submit = mode === 'login' ? handleLogin : mode === 'register' ? handleRegister : handleForgot;
+
   return (
-    <div style={{ minHeight: '100vh', background: COLORS.cream, fontFamily: FONTS.body }}>
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 20px 10px' }}>
-        <img src="/icons/logo-white.png" alt="CaffeDiFiore" style={{ height: 45 }} />
-      </div>
-      <div style={{ textAlign: 'center', color: COLORS.fioreOrange, fontFamily: FONTS.script, fontSize: 16, fontWeight: 700, marginBottom: 20 }}>Sei Perfetto</div>
+    <div style={{ ...page, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      {mode !== 'register' && <img src="/cup/pair.webp" alt="" style={{ position: 'absolute', top: 80, left: '50%', transform: 'translateX(-50%)', width: 'min(100vw, 430px)', display: 'block' }} />}
+      <Header left={<IconButton name="back" label="Ana sayfaya dön" onClick={() => navigate('/')} />} />
+      <form onSubmit={e => { e.preventDefault(); if (!loading) submit(); }} style={{ position: 'relative', zIndex: 2, marginTop: mode === 'register' ? 0 : 'min(76vw, 300px)', flex: 1, background: T.sheet, borderRadius: '30px 30px 0 0', padding: `28px 24px calc(22px + ${SAFE_BOTTOM})`, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <Title>{mode === 'login' ? 'Tekrar hoş geldin' : mode === 'register' ? 'Bardağın seni bekliyor' : 'Şifreni yenile'}</Title>
+        {mode === 'forgot' && <p style={{ fontSize: 17, lineHeight: 1.4, color: T.soft, marginTop: -8 }}>Telefon numaranı yaz, kayıtlı e-postana yenileme bağlantısı gönderelim.</p>}
 
-      <div style={{ background: COLORS.cardBg, borderRadius: '28px 28px 0 0', minHeight: 'calc(100vh - 130px)', padding: '28px 24px' }}>
-        <div style={{ fontSize: 24, fontWeight: 700, fontFamily: FONTS.heading, color: COLORS.fioreBeyaz, marginBottom: 4 }}>
-          {mode === 'login' ? 'Giriş Yap' : mode === 'register' ? 'Kayıt Ol' : 'Şifremi Unuttum'}
-        </div>
-        <div style={{ fontSize: 13, color: COLORS.gray, marginBottom: 24, lineHeight: 1.5 }}>
-          {mode === 'login' ? 'Telefon numaran ve şifrenle giriş yap' : mode === 'register' ? 'Yeni hesap oluştur, damga toplamaya başla!' : 'Telefon numaranı gir, e-postana şifre sıfırlama linki gönderelim'}
-        </div>
-
-        {/* Telefon — hep göster */}
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>Telefon Numarası</div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <div style={{ padding: '14px 12px', background: COLORS.warmGray, borderRadius: 12, fontWeight: 700, fontSize: 14, color: COLORS.grayDark }}>+90</div>
-            <input type="tel" placeholder="5XX XXX XX XX" value={phone} onChange={e => { const v = e.target.value.replace(/\D/g, ''); if (v.length <= 10) setPhone(v); }} style={{ ...inputStyle, textAlign: 'center', letterSpacing: 1 }} maxLength={10} inputMode="numeric" />
-          </div>
-        </div>
-
-        {/* İsim — kayıt */}
-        {mode === 'register' && <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>Ad Soyad</div>
-          <input placeholder="Adınız Soyadınız" value={name} onChange={e => setName(e.target.value)} style={inputStyle} />
-        </div>}
-
-        {/* Email — kayıt */}
-        {mode === 'register' && <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>E-posta Adresi</div>
-          <input type="email" placeholder="ornek@gmail.com" value={email} onChange={e => setEmail(e.target.value)} style={inputStyle} />
-        </div>}
-
-        {/* Şifre — login ve register */}
-        {mode !== 'forgot' && <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>Şifre</div>
-          <div style={{ position: 'relative' }}>
-            <input type={showPass ? 'text' : 'password'} placeholder={mode === 'register' ? 'En az 6 karakter' : 'Şifreniz'} value={password} onChange={e => setPassword(e.target.value)} style={{ ...inputStyle, paddingRight: 44 }} />
-            <span onClick={() => setShowPass(!showPass)} style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-              {showPass
-                ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9B8E84" strokeWidth="1.8" strokeLinecap="round"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-                : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9B8E84" strokeWidth="1.8" strokeLinecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              }
-            </span>
-          </div>
-        </div>}
-
-        {/* Doğum + referans — kayıt */}
+        <Field label="Telefon numarası" prefix="+90" type="tel" placeholder="5XX XXX XX XX" autoComplete="tel-national" value={phone} onChange={e => { const v = e.target.value.replace(/\D/g, ''); if (v.length <= 10) setPhone(v); }} maxLength={10} inputMode="numeric" />
+        {mode === 'register' && <Field label="Ad soyad" placeholder="Adın soyadın" autoComplete="name" value={name} onChange={e => setName(e.target.value)} />}
+        {mode === 'register' && <Field label="E-posta" type="email" placeholder="ornek@gmail.com" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />}
+        {mode !== 'forgot' && <Field label="Şifre" type={showPass ? 'text' : 'password'} placeholder={mode === 'register' ? 'En az 6 karakter' : 'Şifren'} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)}
+          suffix={<button type="button" aria-label={showPass ? 'Şifreyi gizle' : 'Şifreyi göster'} onClick={() => setShowPass(!showPass)} style={{ position: 'absolute', right: 5, top: 5, width: 44, height: 44, border: 0, background: 'transparent', color: T.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name={showPass ? 'eyeOff' : 'eye'} size={22} /></button>} />}
         {mode === 'register' && <>
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>Doğum Tarihi <span style={{ color: COLORS.gray, fontWeight: 400 }}>(opsiyonel)</span></div>
-            <input type="date" value={birth} onChange={e => setBirth(e.target.value)} style={inputStyle} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
+            <Field label="Doğum tarihi" type="date" value={birth} onChange={e => setBirth(e.target.value)} />
+            <Field label="Davet kodu" placeholder="Varsa yaz" autoCapitalize="characters" value={refInput} onChange={e => setRefInput(e.target.value.toUpperCase())} maxLength={10} />
           </div>
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>Davet Kodu <span style={{ color: COLORS.gray, fontWeight: 400 }}>(opsiyonel)</span></div>
-            <input placeholder="Arkadaşınızın kodu" value={refInput} onChange={e => setRefInput(e.target.value.toUpperCase())} style={{ ...inputStyle, letterSpacing: 2, textAlign: 'center' }} maxLength={10} />
-          </div>
+          <p style={{ fontSize: 15, color: T.muted, marginTop: -6 }}>Doğum tarihi ve davet kodu isteğe bağlı.</p>
         </>}
+        {mode === 'login' && <TextButton onClick={() => go('forgot')} style={{ alignSelf: 'flex-end', margin: '-8px 0' }}>Şifremi unuttum</TextButton>}
 
-        {error && <div style={{ background: 'rgba(239,68,68,0.08)', borderRadius: 10, padding: '10px 14px', marginBottom: 12, border: `1px solid ${COLORS.red}` }}><div style={{ fontSize: 12, color: COLORS.red, fontWeight: 600 }}>{error}</div></div>}
-        {success && <div style={{ background: 'rgba(34,197,94,0.08)', borderRadius: 10, padding: '10px 14px', marginBottom: 12, border: `1px solid ${COLORS.green}` }}><div style={{ fontSize: 12, color: COLORS.green, fontWeight: 600 }}>{success}</div></div>}
+        {error && <Message>{error}</Message>}
+        {success && <Message tone="ok">{success}</Message>}
 
-        {/* Ana buton */}
-        <div
-          onClick={loading ? undefined : (mode === 'login' ? handleLogin : mode === 'register' ? handleRegister : handleForgot)}
-          style={{ background: loading ? COLORS.grayLight : COLORS.fioreOrange, color: COLORS.fioreBeyaz, borderRadius: 50, padding: '16px', textAlign: 'center', fontWeight: 700, fontSize: 15, cursor: loading ? 'wait' : 'pointer', width: '100%' }}
-        >
-          {loading ? 'İşleniyor...' : mode === 'login' ? 'Giriş Yap' : mode === 'register' ? 'Kayıt Ol' : 'Şifre Sıfırla'}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        <Button onClick={submit} disabled={loading}>{loading ? 'Lütfen bekle...' : mode === 'login' ? 'Giriş Yap' : mode === 'register' ? 'Kayıt Ol' : 'Bağlantı Gönder'}</Button>
+
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 7, fontSize: 16, color: T.muted }}>
+          {mode === 'login' && <><span>Hesabın yok mu?</span><TextButton onClick={() => go('register')}>Kayıt ol</TextButton></>}
+          {mode === 'register' && <><span>Hesabın var mı?</span><TextButton onClick={() => go('login')}>Giriş yap</TextButton></>}
+          {mode === 'forgot' && <TextButton color={T.muted} onClick={() => go('login')}>Girişe dön</TextButton>}
         </div>
-
-        {/* Alt linkler */}
-        <div style={{ textAlign: 'center', marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {mode === 'login' && <>
-            <span onClick={() => { setMode('forgot'); setError(''); setSuccess(''); }} style={{ fontSize: 13, color: COLORS.blue, fontWeight: 600, cursor: 'pointer' }}>Şifremi Unuttum</span>
-            <span style={{ fontSize: 13, color: COLORS.grayDark }}>Hesabın yok mu? <span onClick={() => { setMode('register'); setError(''); }} style={{ color: COLORS.fioreOrange, fontWeight: 700, cursor: 'pointer' }}>Kayıt Ol</span></span>
-          </>}
-          {mode === 'register' && <span style={{ fontSize: 13, color: COLORS.grayDark }}>Hesabın var mı? <span onClick={() => { setMode('login'); setError(''); }} style={{ color: COLORS.fioreOrange, fontWeight: 700, cursor: 'pointer' }}>Giriş Yap</span></span>}
-          {mode === 'forgot' && <span onClick={() => { setMode('login'); setError(''); setSuccess(''); }} style={{ fontSize: 13, color: COLORS.fioreOrange, fontWeight: 700, cursor: 'pointer' }}>← Giriş Yap'a Dön</span>}
-        </div>
-
-        <div onClick={() => navigate('/')} style={{ textAlign: 'center', marginTop: 12, fontSize: 13, color: COLORS.gray, cursor: 'pointer' }}>← Ana Sayfa</div>
-
-        <div style={{ marginTop: 32, padding: '18px 16px', background: COLORS.warmGray, borderRadius: 22, border: `1px solid ${COLORS.divider}` }}>
-          {[
-            [COLORS.fioreOrange, '7 kahvede 1 ücretsiz'],
-            [COLORS.gold, 'GOAT üyelere özel ayrıcalıklar'],
-            [COLORS.green, 'Kampanya ve sürpriz fırsatlar'],
-          ].map(([c, t], i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: i > 0 ? '10px 0 0' : '0', borderTop: i > 0 ? `1px solid ${COLORS.divider}` : 'none', paddingTop: i > 0 ? 10 : 0 }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: c, flexShrink: 0 }} />
-              <span style={{ fontSize: 13, color: COLORS.fioreBeyaz, fontWeight: 500 }}>{t}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      </form>
     </div>
   );
 }

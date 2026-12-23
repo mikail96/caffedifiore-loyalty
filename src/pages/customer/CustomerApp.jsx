@@ -1,30 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../contexts/AuthContext.jsx';
-import { COLORS, FONTS } from '../../config/constants.js';
+import { T, HEAD, BODY, Icon, Button, page, SAFE_TOP, SAFE_BOTTOM } from '../../ui/fiore.jsx';
+import StampMoment from './StampMoment.jsx';
 import { requestNotificationPermission, onForegroundMessage, isNotificationSupported, getNotificationStatus } from '../../services/notificationService.js';
 import CustomerHome from './CustomerHome.jsx';
 import CustomerMenu from './CustomerMenu.jsx';
 import CustomerProfile from './CustomerProfile.jsx';
 import CustomerInvite from './CustomerInvite.jsx';
 
-const HomeIcon = ({ color }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>;
-const MenuIcon = ({ color }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>;
-const GiftIcon = ({ color }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><rect x="3" y="12" width="18" height="8" rx="1"/><path d="M12 8v12M7.5 8C6.1 8 5 6.9 5 5.5S6.1 3 7.5 3c2 0 3.5 2.5 4.5 5M16.5 8C17.9 8 19 6.9 19 5.5S17.9 3 16.5 3c-2 0-3.5 2.5-4.5 5"/></svg>;
-const UserIcon = ({ color }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
-
 const tabs = [
-  { id: 'home', label: 'Ana Sayfa', Icon: HomeIcon },
-  { id: 'menu', label: 'Menü', Icon: MenuIcon },
-  { id: 'invite', label: 'Davet Et', Icon: GiftIcon },
-  { id: 'profile', label: 'Profilim', Icon: UserIcon },
+  { id: 'home', label: 'Bardağım', icon: 'cup' },
+  { id: 'menu', label: 'Menü', icon: 'menu' },
+  { id: 'invite', label: 'Davet et', icon: 'gift' },
+  { id: 'profile', label: 'Profil', icon: 'user' },
 ];
 
 export default function CustomerApp() {
   const [activeTab, setActiveTab] = useState('home');
-  const { logout, userData, user, sessionKicked, setSessionKicked } = useAuth();
+  const { userData, user, sessionKicked, setSessionKicked } = useAuth();
   const isGoat = userData?.level === 'goat';
   const [notifBanner, setNotifBanner] = useState(null);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+
+  // Giriş formundan kalan kaydırmayı sıfırla
+  useEffect(() => { window.scrollTo(0, 0); }, []);
 
   // Bildirim izni ve token kayıt
   useEffect(() => {
@@ -48,13 +47,24 @@ export default function CustomerApp() {
     return () => { if (typeof unsub === 'function') unsub(); };
   }, []);
 
+  // Uygulama açıkken kart artarsa (kasada QR okutulunca) dolma ekranını göster
+  const [moment, setMoment] = useState(null);
+  const lastCard = useRef(null);
+  const card = userData?.currentCard;
+  useEffect(() => {
+    if (!userData) return;
+    const now = card || 0, before = lastCard.current;
+    lastCard.current = now;
+    if (before !== null && now > before) { setActiveTab('home'); window.scrollTo(0, 0); setMoment({ from: before, to: Math.min(now, 7) }); }
+    if (before !== null && now < before) setMoment(null);
+  }, [card, !!userData]);
+
   if (sessionKicked) {
     return (
-      <div style={{ minHeight: '100vh', background: COLORS.cream, fontFamily: FONTS.body, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center' }}>
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={COLORS.fioreOrange} strokeWidth="1.5" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
-        <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.fioreBeyaz, marginTop: 16 }}>Oturum Sonlandırıldı</div>
-        <div style={{ fontSize: 13, color: COLORS.grayDark, marginTop: 8, lineHeight: 1.6 }}>Hesabınıza başka bir cihazdan giriş yapıldı. Aynı anda tek cihazda oturum açılabilir.</div>
-        <div onClick={() => { setSessionKicked(false); window.location.href = '/'; }} style={{ marginTop: 24, background: COLORS.fioreOrange, color: '#fff', padding: '14px 32px', borderRadius: 50, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>Tekrar Giriş Yap</div>
+      <div style={{ ...page, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14, padding: 24 }}>
+        <h1 style={{ fontFamily: HEAD, fontWeight: 800, fontSize: 36, lineHeight: 1.05 }}>Oturum Sonlandırıldı</h1>
+        <p style={{ fontSize: 17, lineHeight: 1.45, color: T.soft, marginBottom: 10 }}>Hesabına başka bir cihazdan giriş yapıldı. Aynı anda tek cihazda oturum açılabilir.</p>
+        <Button onClick={() => { setSessionKicked(false); window.location.href = '/'; }}>Tekrar Giriş Yap</Button>
       </div>
     );
   }
@@ -75,64 +85,41 @@ export default function CustomerApp() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', position: 'relative' }}>
-      {/* Bildirim izin promptu */}
-      {showNotifPrompt && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 200, padding: '12px 16px', background: 'linear-gradient(135deg, #3D2B1F, #2A1810)', display: 'flex', alignItems: 'center', gap: 10, boxShadow: '0 4px 20px rgba(0,0,0,0.3)' }}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={COLORS.fioreOrange} strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+    <div style={{ minHeight: '100vh', position: 'relative', background: T.bg, fontFamily: BODY, color: T.text }}>
+      {/* Bildirim izni */}
+      {showNotifPrompt && !moment && (
+        <div style={{ position: 'fixed', top: `calc(10px + ${SAFE_TOP})`, left: '50%', transform: 'translateX(-50%)', width: 'calc(100% - 20px)', maxWidth: 460, boxSizing: 'border-box', zIndex: 200, padding: '14px 8px 14px 16px', borderRadius: 20, background: T.raised, border: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Icon name="bell" color={T.orangeText} />
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.fioreBeyaz }}>Bildirimleri Aç</div>
-            <div style={{ fontSize: 11, color: COLORS.gray }}>Kampanya ve fırsatlardan haberdar ol!</div>
+            <div style={{ fontSize: 17, fontWeight: 700 }}>Bildirimleri aç</div>
+            <div style={{ fontSize: 15, color: T.soft, lineHeight: 1.3 }}>Kampanyaları kaçırma</div>
           </div>
-          <div onClick={handleAllowNotif} style={{ background: COLORS.fioreOrange, color: COLORS.fioreBeyaz, padding: '8px 14px', borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Aç</div>
-          <div onClick={() => setShowNotifPrompt(false)} style={{ color: COLORS.gray, cursor: 'pointer', fontSize: 16, padding: '0 4px' }}>✕</div>
+          <Button onClick={handleAllowNotif} style={{ width: 'auto', minHeight: 44, fontSize: 16, borderRadius: 13 }}>Aç</Button>
+          <button type="button" aria-label="Kapat" onClick={() => setShowNotifPrompt(false)} style={{ width: 44, height: 44, border: 0, background: 'transparent', color: T.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="close" size={20} width={2} /></button>
         </div>
       )}
 
-      {/* In-app bildirim banner */}
+      {/* Uygulama içi bildirim */}
       {notifBanner && (
-        <div style={{ position: 'fixed', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 999, background: COLORS.fioreOrange, color: COLORS.fioreBeyaz, padding: '14px 20px', borderRadius: 16, boxShadow: '0 4px 20px rgba(0,0,0,0.25)', maxWidth: 360, width: '90%' }}>
-          <div style={{ fontSize: 14, fontWeight: 700, fontFamily: FONTS.body }}>{notifBanner.title || 'CaffeDiFiore'}</div>
-          <div style={{ fontSize: 12, marginTop: 4, opacity: 0.9, fontFamily: FONTS.body }}>{notifBanner.body}</div>
+        <div role="status" style={{ position: 'fixed', top: `calc(10px + ${SAFE_TOP})`, left: '50%', transform: 'translateX(-50%)', zIndex: 999, background: T.orange, color: T.ink, padding: '14px 18px', borderRadius: 18, maxWidth: 440, width: 'calc(100% - 20px)', boxSizing: 'border-box' }}>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>{notifBanner.title || 'CaffeDiFiore'}</div>
+          <div style={{ fontSize: 15, marginTop: 2, fontWeight: 500, lineHeight: 1.35 }}>{notifBanner.body}</div>
         </div>
       )}
 
       {renderPage()}
+      {moment && <StampMoment {...moment} name={userData?.name} gold={isGoat} onClose={() => setMoment(null)} />}
 
-      {/* Bottom Navigation */}
-      <div style={{
-        position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)',
-        width: '100%', maxWidth: 480,
-        background: COLORS.cardBg, borderTop: `1px solid ${COLORS.divider}`,
-        display: 'flex', justifyContent: 'space-around', padding: '10px 0 14px',
-        zIndex: 100,
-      }}>
+      <nav aria-label="Ana menü" style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 480, boxSizing: 'border-box', background: '#100C0A', display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', padding: `9px 8px calc(14px + ${SAFE_BOTTOM})`, zIndex: 100 }}>
         {tabs.map(tab => {
           const active = activeTab === tab.id;
-          const color = active ? (isGoat ? COLORS.gold : COLORS.fioreOrange) : COLORS.gray;
           return (
-            <div key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ textAlign: 'center', cursor: 'pointer', flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'center' }}><tab.Icon color={color} /></div>
-              <div style={{ fontSize: 10, fontWeight: active ? 700 : 500, color, marginTop: 4, fontFamily: FONTS.body }}>{tab.label}</div>
-            </div>
+            <button key={tab.id} type="button" aria-current={active ? 'page' : undefined} onClick={() => { setActiveTab(tab.id); window.scrollTo(0, 0); }} style={{ minHeight: 50, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, fontFamily: BODY, fontSize: 14, fontWeight: active ? 700 : 500, color: active ? (isGoat ? T.gold : T.orangeText) : T.muted, cursor: 'pointer', padding: 0 }}>
+              <Icon name={tab.icon} />{tab.label}
+            </button>
           );
         })}
-      </div>
-
-      {/* Çıkış butonu - header'da */}
-      <div
-        onClick={logout}
-        style={{
-          position: 'fixed', top: 16, right: 16,
-          display: 'flex', alignItems: 'center', gap: 4,
-          fontSize: 11, color: COLORS.fioreOrange, cursor: 'pointer',
-          background: COLORS.orangeGlow, padding: '5px 12px', borderRadius: 50,
-          zIndex: 101, fontWeight: 600, border: '1px solid rgba(236,103,26,0.15)',
-        }}
-      >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        Çıkış
-      </div>
+      </nav>
     </div>
   );
 }
