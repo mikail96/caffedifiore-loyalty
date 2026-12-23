@@ -29,10 +29,7 @@ async function verifyStaff(staffId) {
   if (!staffId) throw new HttpsError('unauthenticated', 'staffId gerekli');
   const snap = await db.collection('staff').doc(staffId).get();
   if (!snap.exists || snap.data().status !== 'active') {
-    // Admin kontrolü — settings/admin kontrol et
-    const adminSnap = await db.collection('settings').doc('admin').get();
-    if (!adminSnap.exists) throw new HttpsError('permission-denied', 'Yetkisiz');
-    return { isAdmin: true, name: 'Admin' };
+    throw new HttpsError('permission-denied', 'Personel hesabı aktif değil');
   }
   return { isAdmin: false, ...snap.data() };
 }
@@ -82,17 +79,21 @@ exports.addStamp = onCall({ region: "europe-west1" }, async (request) => {
     }
   }
 
-  const nc = (cust.currentCard || 0) + 1;
-  const nt = (cust.totalStamps || 0) + 1;
-  const nl = calculateLevel(nt, cust.level, cust.manualGoat);
-
-  // Transaction ile güncelle
+  // Transaction: güncel kartı içeride oku — aynı anda iki işlem gelirse damga kaybolmasın/taşmasın
+  let nc, nt, nl;
   await db.runTransaction(async (t) => {
+    const fresh = (await t.get(custRef)).data();
+    if (!fresh) throw new HttpsError('not-found', 'Müşteri bulunamadı');
+    const before = fresh.currentCard || 0;
+    if (before >= 7) throw new HttpsError('failed-precondition', 'Kart dolu');
+    nc = before + 1;
+    nt = (fresh.totalStamps || 0) + 1;
+    nl = calculateLevel(nt, fresh.level, fresh.manualGoat);
     t.update(custRef, { currentCard: nc, totalStamps: nt, level: nl });
     t.create(db.collection('stampLogs').doc(), {
       customerId, customerName: cust.name, staffId, staffName: staff.name,
       branchId: resolveBranch(staff, branchId), type: isAdmin ? 'admin_add' : 'stamp',
-      productCategory: productCategory || '', cardBefore: cust.currentCard || 0, cardAfter: nc,
+      productCategory: productCategory || '', cardBefore: before, cardAfter: nc,
       timestamp: FieldValue.serverTimestamp(),
     });
   });
@@ -150,6 +151,9 @@ exports.redeemFree = onCall({ region: "europe-west1" }, async (request) => {
   }
 
   await db.runTransaction(async (t) => {
+    // Aynı kart iki kez bozdurulamasın
+    const fresh = (await t.get(custRef)).data();
+    if (!fresh || (fresh.currentCard || 0) < 7) throw new HttpsError('failed-precondition', 'Kart dolmamış');
     t.update(custRef, { currentCard: 0 });
     t.create(db.collection('stampLogs').doc(), {
       customerId, customerName: cust.name, staffId, staffName,
@@ -191,6 +195,9 @@ exports.redeemGoatMonthly = onCall({ region: "europe-west1" }, async (request) =
   }
 
   await db.runTransaction(async (t) => {
+    // Aylık hak iki kez kullanılamasın
+    const fresh = (await t.get(custRef)).data();
+    if (!fresh || fresh.goatMonthlyUsed) throw new HttpsError('failed-precondition', 'GOAT aylık zaten kullanılmış');
     t.update(custRef, { goatMonthlyUsed: true });
     t.create(db.collection('stampLogs').doc(), {
       customerId, customerName: cust.name, staffId, staffName,
@@ -422,18 +429,20 @@ exports.resetGoatMonthly = onSchedule(
 );
 
 /**
- * Her Pazartesi gece yarısı haftalık logları temizle (30 günden eski)
+ * Her Pazartesi gece yarısı eski logları temizle (400 günden eski)
+ * Not: 30 gündü; dashboard'daki "Geçen Ay" ve geçmiş raporları eksik gösteriyordu
  * Schedule: Her Pazartesi 00:00 (Türkiye saati)
  */
 exports.cleanupOldLogs = onSchedule(
   { schedule: "0 0 * * 1", timeZone: "Europe/Istanbul", region: "europe-west1" },
   async () => {
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 400);
 
     const snapshot = await db
       .collection("stampLogs")
-      .where("timestamp", "<", thirtyDaysAgo)
+      .where("timestamp", "<", cutoff)
+      .limit(400)
       .get();
 
     const batch = db.batch();

@@ -8,12 +8,13 @@ import StaffPanel from './pages/staff/StaffPanel.jsx';
 import AdminPanel from './pages/admin/AdminPanel.jsx';
 
 function ProtectedRoute({ allowedRole, children }) {
-  const { role, loading } = useAuth();
+  const { role, loading, sessionKicked } = useAuth();
   if (loading) return (
     <div style={{ minHeight: '100vh', background: '#030303', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <img src="/icons/logo-header.png" style={{ height: 40, opacity: 0.6 }} />
     </div>
   );
+  if (sessionKicked && allowedRole === 'customer') return children; // "Oturum Sonlandırıldı" ekranı görünsün
   if (!role || role !== allowedRole) return <Navigate to="/" replace />;
   return children;
 }

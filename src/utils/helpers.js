@@ -124,7 +124,7 @@ export function generateQRToken(userId, secret) {
 export function sortCustomers(customers) {
   const levelOrder = { goat: 0, mudavim: 1, misafir: 2 };
   return [...customers].sort((a, b) => {
-    const levelDiff = (levelOrder[a.level] || 2) - (levelOrder[b.level] || 2);
+    const levelDiff = (levelOrder[a.level] ?? 2) - (levelOrder[b.level] ?? 2);
     if (levelDiff !== 0) return levelDiff;
     return (b.totalStamps || 0) - (a.totalStamps || 0);
   });

@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useAuth } from '../../contexts/AuthContext.jsx';
-import { db } from '../../config/firebase.js';
+import { auth, db } from '../../config/firebase.js';
+import { updatePassword } from 'firebase/auth';
 import { collection, getDocs, doc, getDoc, updateDoc, addDoc, deleteDoc, setDoc, serverTimestamp, increment, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
 import { COLORS, FONTS, STAMP_CATEGORIES, STAMP_CONFIG } from '../../config/constants.js';
 import { MENU_DATA } from '../../config/menu-data.js';
@@ -64,7 +65,8 @@ export default function AdminPanel() {
   const [periodLogs, setPeriodLogs] = useState(null);
   const [dashLoading, setDashLoading] = useState(false);
 
-  const msg = (m) => { setToast(m); setTimeout(() => setToast(null), 2500); };
+  const [toastType, setToastType] = useState('success');
+  const msg = (m, t = 'success') => { setToast(m); setToastType(t); setTimeout(() => setToast(null), 2500); };
 
   // Dashboard dönem filtreleme
   const loadPeriodLogs = async (period) => {
@@ -85,13 +87,12 @@ export default function AdminPanel() {
       try {
         const allSnap = await getDocs(collection(db, 'stampLogs'));
         const allLogs = allSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        console.log('allTime logs yüklendi:', allLogs.length, 'free:', allLogs.filter(l => l.type === 'free_redeemed').length);
         setPeriodLogs(allLogs);
       } catch (e) { console.error('allTime log hatası:', e); setPeriodLogs(stampLogs); }
       setDashLoading(false); return;
     }
     try {
-      const snap = await getDocs(query(collection(db, 'stampLogs'), where('timestamp', '>=', Timestamp.fromDate(startDate)), where('timestamp', '<', Timestamp.fromDate(endDate)), orderBy('timestamp', 'desc'), limit(1000)));
+      const snap = await getDocs(query(collection(db, 'stampLogs'), where('timestamp', '>=', Timestamp.fromDate(startDate)), where('timestamp', '<', Timestamp.fromDate(endDate)), orderBy('timestamp', 'desc'), limit(5000)));
       setPeriodLogs(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     } catch (e) { console.error('Period log yükleme hatası:', e); setPeriodLogs(null); }
     setDashLoading(false);
@@ -111,7 +112,7 @@ export default function AdminPanel() {
       const menuList = await loadMenu();
       const cList = custSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       const o = { goat: 0, mudavim: 1, misafir: 2 };
-      cList.sort((a, b) => (o[a.level] || 2) - (o[b.level] || 2) || (b.totalStamps || 0) - (a.totalStamps || 0));
+      cList.sort((a, b) => (o[a.level] ?? 2) - (o[b.level] ?? 2) || (b.totalStamps || 0) - (a.totalStamps || 0));
       setCustomers(cList);
       setStaffList(staffSnap.docs.map(d => ({ id: d.id, ...d.data() })));
       const ll = logSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -160,7 +161,7 @@ export default function AdminPanel() {
 
   return (
     <div style={{ minHeight: '100vh', background: COLORS.cream, fontFamily: f.body }}>
-      {toast && <div style={{ position: 'fixed', top: 40, left: '50%', transform: 'translateX(-50%)', background: COLORS.green, color: COLORS.fioreBeyaz, padding: '12px 24px', borderRadius: 14, fontWeight: 700, fontSize: 14, zIndex: 999, boxShadow: '0 4px 20px rgba(0,0,0,0.25)', maxWidth: 340, textAlign: 'center' }}>{toast}</div>}
+      {toast && <div style={{ position: 'fixed', top: 40, left: '50%', transform: 'translateX(-50%)', background: toastType === 'error' ? COLORS.red : COLORS.green, color: COLORS.fioreBeyaz, padding: '12px 24px', borderRadius: 14, fontWeight: 700, fontSize: 14, zIndex: 999, boxShadow: '0 4px 20px rgba(0,0,0,0.25)', maxWidth: 340, textAlign: 'center' }}>{toast}</div>}
 
       <div style={{ background: 'linear-gradient(170deg, #3D2B1F, #261810)', padding: '20px 24px 16px' }}>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}><img src="/icons/logo-white.png" alt="" style={{ height: 28 }} /></div>
@@ -189,9 +190,14 @@ export default function AdminPanel() {
             const logs = periodLogs || [];
             const isAllTime = dashPeriod === 'allTime';
             const pStamps = isAllTime ? customers.reduce((s, c) => s + (c.totalStamps || 0), 0) : logs.filter(l => l.type === 'stamp' || l.type === 'admin_add').length;
-            const pFree = isAllTime ? logs.filter(l => l.type === 'free_redeemed').length : logs.filter(l => l.type === 'free_redeemed').length;
+            // Tüm zamanlar: her ücretsiz kahve kartı 7'den 0'a indirir → müşteri kayıtlarından hesaplanır (loglar eskidikçe silinse de doğru kalır)
+            const pFree = isAllTime
+              ? customers.reduce((s, c) => s + Math.max(0, Math.floor(((c.totalStamps || 0) - (c.currentCard || 0)) / 7)), 0)
+              : logs.filter(l => l.type === 'free_redeemed').length;
             const pGoatFree = logs.filter(l => l.type === 'goat_monthly').length;
-            const pReferral = logs.filter(l => l.type === 'referral_bonus').length;
+            const pReferral = isAllTime ? customers.reduce((s, c) => s + (c.referralBonusCount || 0), 0) : logs.filter(l => l.type === 'referral_bonus').length;
+            const firstLog = isAllTime ? logs.reduce((m, l) => { const t = l.timestamp?.seconds; return t && (!m || t < m) ? t : m; }, null) : null;
+            const goatSince = firstLog ? new Date(firstLog * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }) + "'den beri" : '';
             const newCusts = isAllTime ? customers.length : customers.filter(c => {
               const reg = c.createdAt?.toDate?.() || c.createdAt;
               if (!reg) return false;
@@ -211,6 +217,7 @@ export default function AdminPanel() {
                 else staffPerf[l.staffName].free++;
               }
             });
+            if (isAllTime) staffList.forEach(st => { if (st.name && ((st.totalStamps || 0) + (st.totalFree || 0)) > 0) staffPerf[st.name] = { stamps: st.totalStamps || 0, free: st.totalFree || 0 }; });
             const staffRanking = Object.entries(staffPerf).sort((a,b) => (b[1].stamps+b[1].free) - (a[1].stamps+a[1].free));
 
             // Popüler kategoriler
@@ -229,7 +236,7 @@ export default function AdminPanel() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 14 }}>
                 <C><div style={{ fontSize: 10, color: COLORS.gray, marginBottom: 4 }}>Ücretsiz</div><div style={{ fontSize: 22, fontWeight: 700, color: COLORS.green }}>{pFree}</div></C>
-                <C><div style={{ fontSize: 10, color: COLORS.gray, marginBottom: 4 }}>GOAT Aylık</div><div style={{ fontSize: 22, fontWeight: 700, color: COLORS.gold }}>{pGoatFree}</div></C>
+                <C><div style={{ fontSize: 10, color: COLORS.gray, marginBottom: 4 }}>GOAT Aylık</div><div style={{ fontSize: 22, fontWeight: 700, color: COLORS.gold }}>{pGoatFree}</div>{goatSince && <div style={{ fontSize: 9, color: COLORS.grayDark }}>{goatSince}</div>}</C>
                 <C><div style={{ fontSize: 10, color: COLORS.gray, marginBottom: 4 }}>Referans</div><div style={{ fontSize: 22, fontWeight: 700, color: COLORS.blue }}>{pReferral}</div></C>
               </div>
 
@@ -263,7 +270,7 @@ export default function AdminPanel() {
                   const maxCount = catRanking[0][1];
                   return <div key={cat} style={{ marginBottom: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                      <span style={{ fontSize: 12, color: COLORS.fioreBeyaz, fontWeight: 500 }}>{cat}</span>
+                      <span style={{ fontSize: 12, color: COLORS.fioreBeyaz, fontWeight: 500 }}>{STAMP_CATEGORIES.find(x => x.id === cat)?.name || cat}</span>
                       <span style={{ fontSize: 12, color: COLORS.fioreOrange, fontWeight: 700 }}>{count}</span>
                     </div>
                     <div style={{ height: 6, borderRadius: 3, background: COLORS.warmGray }}>
@@ -296,6 +303,12 @@ export default function AdminPanel() {
                 const updates = { ...adminForm };
                 // Şifre değiştiyse hashle (64 karakter hash değilse yeni şifre)
                 if (updates.password && updates.password.length < 60) {
+                  if (updates.password.length < 8) { msg('Şifre en az 8 karakter olmalı', 'error'); return; }
+                  // Asıl giriş şifresi Firebase Auth'ta — önce orayı güncelle
+                  if (auth.currentUser) {
+                    try { await updatePassword(auth.currentUser, updates.password); }
+                    catch (e) { msg(e.code === 'auth/requires-recent-login' ? 'Güvenlik için çıkış yapıp tekrar girin, sonra şifreyi değiştirin' : 'Şifre değiştirilemedi', 'error'); return; }
+                  }
                   updates.password = await hashPin(updates.password);
                 }
                 await updateDoc(doc(db, 'settings', 'admin'), updates);

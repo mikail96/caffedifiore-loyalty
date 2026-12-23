@@ -14,12 +14,12 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
-      .then(() => self.clients.matchAll().then(clients => clients.forEach(c => c.postMessage({ type: 'SW_UPDATED' }))))
+      .then(() => self.clients.matchAll().then(clients => clients.forEach(c => c.postMessage({ type: 'SW_READY' }))))
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) return;
   if (event.request.url.includes('googleapis.com') || event.request.url.includes('firebase')) return;
 
   const url = new URL(event.request.url);
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js')) {
     event.respondWith(
       fetch(event.request).then((r) => {
-        if (r.ok) { caches.open(CACHE_NAME).then((c) => c.put(event.request, r.clone())); }
+        if (r.ok) { const copy = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {}); }
         return r;
       }).catch(() => caches.match(event.request).then((c) => c || caches.match('/')))
     );
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).then((r) => {
-        if (r.ok) { caches.open(CACHE_NAME).then((c) => c.put(event.request, r.clone())); }
+        if (r.ok) { const copy = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {}); }
         return r;
       });
     }).catch(() => caches.match('/'))

@@ -49,11 +49,14 @@ if ('serviceWorker' in navigator) {
       })
       .catch(err => console.log('FCM SW failed:', err));
 
-    // Yeni SW aktif olunca sayfayı yenile
+    // Yeni sürüm hazır: işlem ortasında yenileme yapma, uygulama arka plana geçince yenile.
+    // Personel/admin panelinde ve giriş-kayıt formunda hiç yenileme (açık oturum veya form kaybolmasın).
+    const canReload = () => { const p = window.location.pathname; return p === '/' || (p.startsWith('/musteri') && !p.startsWith('/musteri/giris')); };
+    let pending = false;
+    const tryReload = () => { if (pending && document.visibilityState === 'hidden' && canReload()) { pending = false; window.location.reload(); } };
+    document.addEventListener('visibilitychange', tryReload);
     navigator.serviceWorker.addEventListener('message', (event) => {
-      if (event.data?.type === 'SW_UPDATED') {
-        window.location.reload();
-      }
+      if (event.data?.type === 'SW_READY') { pending = true; tryReload(); }
     });
   });
 }

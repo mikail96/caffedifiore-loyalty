@@ -6,7 +6,6 @@ service cloud.firestore {
     // Okuma: açık (personel/admin QR okuma için lazım)
     // Oluşturma: sadece auth sahibi kendi kaydını oluşturur
     // Güncelleme: doğrulama ile (damga sınırları)
-    // Silme: açık (admin silme için)
     match /customers/{custId} {
       allow read: if true;
       allow create: if request.auth != null
@@ -21,7 +20,7 @@ service cloud.firestore {
                     && request.resource.data.currentCard <= 7
                     && request.resource.data.totalStamps >= 0
                     && request.resource.data.level in ['misafir', 'mudavim', 'goat'];
-      allow delete: if true;
+      allow delete: if false; // Silme sadece deleteCustomer Cloud Function ile
     }
 
     // ===== DAMGA LOGLARI =====

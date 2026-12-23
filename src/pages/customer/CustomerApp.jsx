@@ -26,17 +26,6 @@ export default function CustomerApp() {
   const [notifBanner, setNotifBanner] = useState(null);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
 
-  if (sessionKicked) {
-    return (
-      <div style={{ minHeight: '100vh', background: COLORS.cream, fontFamily: FONTS.body, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center' }}>
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={COLORS.fioreOrange} strokeWidth="1.5" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
-        <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.fioreBeyaz, marginTop: 16 }}>Oturum Sonlandırıldı</div>
-        <div style={{ fontSize: 13, color: COLORS.grayDark, marginTop: 8, lineHeight: 1.6 }}>Hesabınıza başka bir cihazdan giriş yapıldı. Aynı anda tek cihazda oturum açılabilir.</div>
-        <div onClick={() => { setSessionKicked(false); window.location.href = '/'; }} style={{ marginTop: 24, background: COLORS.fioreOrange, color: '#fff', padding: '14px 32px', borderRadius: 50, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>Tekrar Giriş Yap</div>
-      </div>
-    );
-  }
-
   // Bildirim izni ve token kayıt
   useEffect(() => {
     if (!user?.uid) return;
@@ -58,6 +47,17 @@ export default function CustomerApp() {
     });
     return () => { if (typeof unsub === 'function') unsub(); };
   }, []);
+
+  if (sessionKicked) {
+    return (
+      <div style={{ minHeight: '100vh', background: COLORS.cream, fontFamily: FONTS.body, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center' }}>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={COLORS.fioreOrange} strokeWidth="1.5" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.fioreBeyaz, marginTop: 16 }}>Oturum Sonlandırıldı</div>
+        <div style={{ fontSize: 13, color: COLORS.grayDark, marginTop: 8, lineHeight: 1.6 }}>Hesabınıza başka bir cihazdan giriş yapıldı. Aynı anda tek cihazda oturum açılabilir.</div>
+        <div onClick={() => { setSessionKicked(false); window.location.href = '/'; }} style={{ marginTop: 24, background: COLORS.fioreOrange, color: '#fff', padding: '14px 32px', borderRadius: 50, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>Tekrar Giriş Yap</div>
+      </div>
+    );
+  }
 
   const handleAllowNotif = async () => {
     await requestNotificationPermission(user?.uid);

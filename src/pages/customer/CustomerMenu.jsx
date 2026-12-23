@@ -18,7 +18,7 @@ export default function CustomerMenu() {
     getDoc(doc(db, 'settings', 'sizes')).then(s => { if (s.exists()) setSizes(s.data()); }).catch(() => {});
   }, []);
 
-  const menu = menuData[activeCategory];
+  const menu = menuData[activeCategory] || menuData[0];
   
 
   return (
@@ -41,7 +41,7 @@ export default function CustomerMenu() {
         </div>
         {menu.items.map(item => {
           
-          const dual = menu.type === 'hot' && item.price16oz && !item.singleSize;
+          const dual = item.price14oz > 0 && item.price16oz > 0 && !item.singleSize;
           return (
             <div key={item.name} style={{ background: COLORS.cardBg, borderRadius: 16, padding: '13px 14px', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 12, border: `1px solid ${COLORS.divider}` }}>
               <div style={{ width: 40, height: 40, borderRadius: 12, background: item.isGoat ? COLORS.goldBg : COLORS.orangeGlow, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
