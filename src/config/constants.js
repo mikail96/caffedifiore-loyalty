@@ -63,9 +63,9 @@ export const STAMP_CATEGORIES = [
   { id: 'sei_perfetto', name: 'Sei Perfetto', icon: '✨', eligible: true, desc: 'Red Dream, GOAT Lime' },
   { id: 'hot_chocolate', name: 'Sıcak Çikolata', icon: '🍫', eligible: true, desc: 'Hot Chocolate, Chai Tea Latte, White Cinnamon' },
   { id: 'milk_blend', name: 'Milk Blend', icon: '🥛', eligible: true, desc: 'GOAT Chocolate, Strawberry Cookies, Lotuss' },
+  { id: 'cold_drink', name: 'Limonata / Chai Cola / Red Mint', icon: '🍋', eligible: true, desc: 'Lemonade, Chai Cola, Red Mint' },
   // Damga kazandırmayanlar — aynı id'ler functions/index.js içindeki NO_STAMP listesinde de var
   { id: 'tea', name: 'Türk Kahvesi / Çay', icon: '🫖', eligible: false, desc: 'Türk kahvesi, çay, bitki çayı' },
-  { id: 'cold_drink', name: 'Limonata / Chai Cola / Red Mint', icon: '🍋', eligible: false, desc: 'Lemonade, Chai Cola, Red Mint' },
   { id: 'packaged', name: 'Kutulu / Kasa Önü Ürün', icon: '🥫', eligible: false, desc: 'Redbull, Fusetea, soda, su, kasa önü ürünleri' },
   { id: 'dessert', name: 'Tatlı / Atıştırmalık', icon: '🍰', eligible: false, desc: 'Cookie, kek, sandviç' },
   { id: 'extra', name: 'Ekstra', icon: '➕', eligible: false, desc: 'Shot, aroma, süt farkı' },

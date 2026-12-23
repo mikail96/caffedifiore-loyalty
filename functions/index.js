@@ -67,7 +67,7 @@ function resolveBranch(staff, requested) {
  * Damga Ekle (Callable)
  */
 // Damga kazandırmayan ürün grupları (src/config/constants.js STAMP_CATEGORIES ile aynı)
-const NO_STAMP = ['tea', 'cold_drink', 'packaged', 'dessert', 'extra'];
+const NO_STAMP = ['tea', 'packaged', 'dessert', 'extra'];
 
 exports.addStamp = onCall({ region: "europe-west1" }, async (request) => {
   const { customerId, branchId, productCategory } = request.data;

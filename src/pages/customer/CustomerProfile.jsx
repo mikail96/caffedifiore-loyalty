@@ -60,7 +60,7 @@ function History({ user }) {
 
 const Rules = () => <>
   <div style={{ marginTop: 6 }}>
-    <Rule title="Kazandıranlar">Sıcak ve soğuk kahveler, blend, kokteyl, sıcak çikolata ve Red Dream gibi özel soğuk içecekler.</Rule>
+    <Rule title="Kazandıranlar">Sıcak ve soğuk kahveler, blend, kokteyl, sıcak çikolata limonata ve Red Dream gibi soğuk içecekler.</Rule>
     <Rule title="Kazandırmayanlar">Türk kahvesi, çay, kutulu ürünler, tatlılar ve kasa önü ürünleri.</Rule>
     <Rule title="Her alışverişte bir damga">Birden fazla kahve alsan da tek damga eklenir. İki damga arasında en az 15 dakika olmalı.</Rule>
     <Rule title="Kendi kodunla">Damga almak için kendi hesabındaki QR kodu okut.</Rule>

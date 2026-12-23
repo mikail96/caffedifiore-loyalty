@@ -72,13 +72,13 @@ export default function CustomerMenu() {
       <div style={{ padding: '22px 20px 10px', display: 'flex', flexDirection: 'column', gap: 34 }}>
         {menuData.map((cat, i) => {
           const rows = cat.items.map(item => [item, cells(item)]);
-          const two = cat.type === 'hot' && rows.some(([, c]) => c[0] && c[1]);
+          const two = rows.some(([, c]) => c[0] && c[1]);
           const cols = two ? '1fr 54px 54px' : '1fr 64px';
           return (
             <section key={cat.category} ref={el => { sections.current[i] = el; }}>
               <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 8, alignItems: 'baseline', paddingBottom: 8, borderBottom: `2px solid ${T.orange}` }}>
                 <h2 style={{ fontFamily: HEAD, fontWeight: 800, fontSize: 26, lineHeight: 1.1 }}>{cat.category}</h2>
-                {two ? <><span style={small}>{oz(sizes.hotSmall)}</span><span style={small}>{oz(sizes.hotLarge)}</span></> : <span style={small}>{cat.type === 'cold' ? oz(sizes.coldSize) : ''}</span>}
+                {two ? <><span style={small}>{cat.type === 'hot' ? oz(sizes.hotSmall) : ''}</span><span style={small}>{oz(cat.type === 'hot' ? sizes.hotLarge : sizes.coldSize)}</span></> : <span style={small}>{cat.type === 'cold' ? oz(sizes.coldSize) : ''}</span>}
               </div>
               <p style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 15, lineHeight: 1.35, color: T.muted, padding: '10px 0 2px' }}><Icon name="cup" size={18} color={cat.items.some(earnsStamp) ? T.orangeText : T.muted} />{earnText(cat.items)}</p>
               <ul style={{ listStyle: 'none' }}>

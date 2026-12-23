@@ -130,7 +130,7 @@ export const MENU_DATA = [
     category: 'Cold Drinks',
     icon: '🍋',
     type: 'cold',
-    stampEligible: false,
+    stampEligible: true,
     items: [
       { name: 'Lemonade', price14oz: 180, price16oz: 200, sizeLabel14: 'Sade', sizeLabel16: 'Aromalı' },
       { name: 'Chai Cola', price16oz: 240 },
