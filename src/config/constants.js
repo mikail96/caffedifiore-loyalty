@@ -56,13 +56,13 @@ export const STAMP_CONFIG = {
 
 // Damga Kazandıran / Kazandırmayan Kategoriler
 export const STAMP_CATEGORIES = [
-  { id: 'hot_coffee', name: 'Sıcak Kahve', icon: '☕', eligible: true, desc: 'Espresso, Latte, Cappuccino, Mocha vb.' },
+  { id: 'hot_coffee', name: 'Sıcak Kahve', icon: '☕', eligible: true, desc: 'Espresso, Latte, Cappuccino, Mocha, Matcha Latte vb.' },
   { id: 'cold_coffee', name: 'Soğuk Kahve', icon: '🧊', eligible: true, desc: 'Ice Latte, Cold Brew, Ice Mocha vb.' },
   { id: 'blend', name: 'Blend / Frappe', icon: '🥤', eligible: true, desc: 'GOAT Frappe, Brownie Frappe' },
   { id: 'cocktail', name: 'Soğuk Kokteyl', icon: '🍹', eligible: true, desc: 'Mango Passion, Apple Forest, Strawberry Passion' },
   { id: 'sei_perfetto', name: 'Sei Perfetto', icon: '✨', eligible: true, desc: 'Red Dream, GOAT Lime' },
   { id: 'hot_chocolate', name: 'Sıcak Çikolata', icon: '🍫', eligible: true, desc: 'Hot Chocolate, Chai Tea Latte, White Cinnamon' },
-  { id: 'milk_blend', name: 'Milk Blend', icon: '🥛', eligible: true, desc: 'GOAT Chocolate, Strawberry Cookies, Lotus' },
+  { id: 'milk_blend', name: 'Milk Blend', icon: '🥛', eligible: true, desc: 'GOAT Chocolate, Strawberry Cookies, Lotuss' },
   { id: 'tea', name: 'Çay / Bitki Çayı', icon: '🫖', eligible: false, desc: 'Damga kazandırmaz' },
   { id: 'cold_drink', name: 'Soğuk İçecek', icon: '🍋', eligible: false, desc: 'Lemonade, Chai Cola, Red Mint, Soda, Su' },
   { id: 'packaged', name: 'Kutulu Ürün', icon: '🥫', eligible: false, desc: 'Redbull, Fusetea, Su' },

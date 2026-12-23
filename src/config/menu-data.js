@@ -60,7 +60,7 @@ export const MENU_DATA = [
     items: [
       { name: 'Filter Coffee', price14oz: 170, price16oz: 180, stampEligible: true },
       { name: 'Turkish Coffee', price14oz: 130, price16oz: 150, stampEligible: true, sizeLabel14: 'Single', sizeLabel16: 'Double' },
-      { name: 'Matcha Latte', price14oz: 240, price16oz: 250 },
+      { name: 'Matcha Latte', price14oz: 240, price16oz: 250, stampEligible: true },
       { name: 'Herbal Tea', price14oz: 150, singleSize: true },
       { name: 'Tea', price14oz: 70, singleSize: true },
     ],
@@ -113,7 +113,7 @@ export const MENU_DATA = [
     items: [
       { name: 'Goat Chocolate', price16oz: 250, isGoat: true },
       { name: 'Strawberry Cookies', price16oz: 250 },
-      { name: 'Lotus', price16oz: 250 },
+      { name: 'Lotuss', price16oz: 250 },
     ],
   },
   {
