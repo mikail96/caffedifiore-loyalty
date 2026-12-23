@@ -56,18 +56,19 @@ export const STAMP_CONFIG = {
 
 // Damga Kazandıran / Kazandırmayan Kategoriler
 export const STAMP_CATEGORIES = [
-  { id: 'hot_coffee', name: 'Sıcak Kahve', icon: '☕', eligible: true, desc: 'Espresso, Latte, Cappuccino, Mocha, Matcha Latte vb.' },
+  { id: 'hot_coffee', name: 'Sıcak Kahve', icon: '☕', eligible: true, desc: 'Espresso, Latte, Mocha, Filtre, Matcha Latte (Türk kahvesi hariç)' },
   { id: 'cold_coffee', name: 'Soğuk Kahve', icon: '🧊', eligible: true, desc: 'Ice Latte, Cold Brew, Ice Mocha, Ice Matcha Latte vb.' },
   { id: 'blend', name: 'Blend / Frappe', icon: '🥤', eligible: true, desc: 'GOAT Frappe, Brownie Frappe' },
   { id: 'cocktail', name: 'Soğuk Kokteyl', icon: '🍹', eligible: true, desc: 'Mango Passion, Apple Forest, Strawberry Passion' },
   { id: 'sei_perfetto', name: 'Sei Perfetto', icon: '✨', eligible: true, desc: 'Red Dream, GOAT Lime' },
   { id: 'hot_chocolate', name: 'Sıcak Çikolata', icon: '🍫', eligible: true, desc: 'Hot Chocolate, Chai Tea Latte, White Cinnamon' },
   { id: 'milk_blend', name: 'Milk Blend', icon: '🥛', eligible: true, desc: 'GOAT Chocolate, Strawberry Cookies, Lotuss' },
-  { id: 'tea', name: 'Çay / Bitki Çayı', icon: '🫖', eligible: false, desc: 'Damga kazandırmaz' },
-  { id: 'cold_drink', name: 'Soğuk İçecek', icon: '🍋', eligible: false, desc: 'Lemonade, Chai Cola, Red Mint, Soda, Su' },
-  { id: 'packaged', name: 'Kutulu Ürün', icon: '🥫', eligible: false, desc: 'Redbull, Fusetea, Su' },
-  { id: 'dessert', name: 'Tatlı / Atıştırmalık', icon: '🍰', eligible: false, desc: 'Cookie, Kek, Sandviç' },
-  { id: 'extra', name: 'Ekstra', icon: '➕', eligible: false, desc: 'Shot, Aroma, Milk+' },
+  // Damga kazandırmayanlar — aynı id'ler functions/index.js içindeki NO_STAMP listesinde de var
+  { id: 'tea', name: 'Türk Kahvesi / Çay', icon: '🫖', eligible: false, desc: 'Türk kahvesi, çay, bitki çayı' },
+  { id: 'cold_drink', name: 'Limonata / Chai Cola / Red Mint', icon: '🍋', eligible: false, desc: 'Lemonade, Chai Cola, Red Mint' },
+  { id: 'packaged', name: 'Kutulu / Kasa Önü Ürün', icon: '🥫', eligible: false, desc: 'Redbull, Fusetea, soda, su, kasa önü ürünleri' },
+  { id: 'dessert', name: 'Tatlı / Atıştırmalık', icon: '🍰', eligible: false, desc: 'Cookie, kek, sandviç' },
+  { id: 'extra', name: 'Ekstra', icon: '➕', eligible: false, desc: 'Shot, aroma, süt farkı' },
 ];
 
 // Şubeler

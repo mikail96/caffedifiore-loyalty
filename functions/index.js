@@ -66,10 +66,14 @@ function resolveBranch(staff, requested) {
 /**
  * Damga Ekle (Callable)
  */
+// Damga kazandırmayan ürün grupları (src/config/constants.js STAMP_CATEGORIES ile aynı)
+const NO_STAMP = ['tea', 'cold_drink', 'packaged', 'dessert', 'extra'];
+
 exports.addStamp = onCall({ region: "europe-west1" }, async (request) => {
   const { customerId, branchId, productCategory } = request.data;
   const { staffId, isAdmin } = operator(request);
   if (!customerId || !staffId) throw new HttpsError('invalid-argument', 'customerId ve staffId gerekli');
+  if (NO_STAMP.includes(productCategory)) throw new HttpsError('failed-precondition', 'Bu ürün damga kazandırmaz');
 
   const staff = isAdmin ? { isAdmin: true, name: 'Admin QR', branch: branchId || '' } : await verifyStaff(staffId);
 
