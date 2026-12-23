@@ -78,7 +78,8 @@ export default function CustomerLogin() {
   // Kayıt ol
   const handleRegister = async () => {
     const clean = phone.replace(/\D/g, '');
-    if (clean.length !== 10) { setError('Telefon numarası 10 haneli olmalıdır'); return; }
+    if (clean.length !== 10) { setError(`Telefon numarası 10 haneli olmalı, ${clean.length} hane yazdın`); return; }
+    if (clean[0] !== '5') { setError('Cep telefonu numaranı yaz, 5 ile başlamalı'); return; }
     if (!name.trim() || name.trim().length < 3) { setError('Adınızı ve soyadınızı girin'); return; }
     if (!email.trim() || !email.includes('@')) { setError('Geçerli bir e-posta adresi girin'); return; }
     if (password.length < 6) { setError('Şifre en az 6 karakter olmalı'); return; }
