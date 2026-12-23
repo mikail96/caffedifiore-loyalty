@@ -14,6 +14,8 @@ const MAX_ATTEMPTS = 5;
 const LOCK_MS = 15 * 60 * 1000;
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
+// Admin panelindeki hashPin ile birebir aynı olmalı (src/utils/helpers.js)
+const hashPin = (pin) => sha256("CDF_SALT_2026_" + pin);
 const str = (v, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /** İsteği gönderen kim? { kind: 'admin' | 'staff' | 'customer' | null } */
@@ -55,16 +57,17 @@ async function staffLogin(request) {
   const pin = str(request.data?.pin, 10);
   if (!username || !/^\d{4}$/.test(pin)) throw new HttpsError("invalid-argument", "Kullanıcı adı ve 4 haneli PIN girin");
 
-  const attemptRef = db.collection("loginAttempts").doc("staff_" + sha256(username).slice(0, 32));
+  const snap = await db.collection("staff").where("username", "==", username).where("status", "==", "active").limit(1).get();
+  const staffDoc = snap.docs[0];
+  // Sayaç PIN'e bağlı: admin PIN'i değiştirince kilit de kalkar
+  const attemptRef = db.collection("loginAttempts").doc("staff_" + sha256(`${username}:${staffDoc?.data().pin || ""}`).slice(0, 32));
   const now = Date.now();
   const att = (await attemptRef.get()).data() || {};
   if (att.lockedUntilMs > now) {
     throw new HttpsError("resource-exhausted", `Çok fazla yanlış deneme. ${Math.ceil((att.lockedUntilMs - now) / 60000)} dk bekleyin.`);
   }
 
-  const snap = await db.collection("staff").where("username", "==", username).where("status", "==", "active").limit(1).get();
-  const staffDoc = snap.docs[0];
-  if (!staffDoc || staffDoc.data().pin !== sha256(pin)) {
+  if (!staffDoc || staffDoc.data().pin !== hashPin(pin)) {
     // Kilit süresi dolduysa sayaç baştan başlar
     const count = (att.lockedUntilMs ? 0 : att.attempts || 0) + 1;
     await attemptRef.set({ attempts: count, lockedUntilMs: count >= MAX_ATTEMPTS ? now + LOCK_MS : 0, lastAttempt: FieldValue.serverTimestamp() });
