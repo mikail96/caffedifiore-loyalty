@@ -32,6 +32,15 @@ const PATHS = {
   chev: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', check: 'M5 12.500l4.500 4.500L19 7.500', close: 'M6 6l12 12M18 6L6 18',
   bell: 'M18 9a6 6 0 0 0-12 0c0 6-2.500 8-2.500 8h17S18 15 18 9M13.700 20.500a2 2 0 0 1-3.400 0',
   eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
+  scan: 'M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 7h4v4H7zM13 7h4v4h-4zM7 13h4v4H7zM13.500 13.500h.01M17 13.500h.01M13.500 17h.01M17 17h.01',
+  pin: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 7a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z',
+  chart: 'M5 20v-7M12 20V4M19 20v-11', more: 'M4 7h16M4 12h16M4 17h16', plus: 'M12 5v14M5 12h14',
+  badge: 'M6.500 3h11A2.500 2.500 0 0 1 20 5.500v13a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 18.500v-13A2.500 2.500 0 0 1 6.500 3zM12 7.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM8 17c.6-2 2-3 4-3s3.400 1 4 3',
+  search: 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20.500 20.500L16 16',
+  gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM9 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
+  mug: 'M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10.500h1.500a2.500 2.500 0 0 1 0 5H17M8 3v2.500M12.500 3v2.500',
+  ice: 'M7 9l1.200 12h7.600L17 9M5 9h14M13 9l2-6M9.500 13h3v3h-3z', glass: 'M5 4h14l-7 9zM12 13v7M8.500 20h7',
+  star: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z',
   eyeOff: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM4 4l16 16',
 };
 export const Icon = ({ name, size = 24, width = 1.8, color = 'currentColor' }) => (
@@ -57,9 +66,9 @@ export const IconButton = ({ name, label, onClick, color = T.text }) => (
   <button type="button" aria-label={label} onClick={onClick} style={{ width: 44, height: 44, marginTop: -5, border: 0, background: 'transparent', color, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer' }}><Icon name={name} /></button>
 );
 
-const KINDS = { primary: [T.orange, T.ink], quiet: [T.raised, T.text], danger: ['#8F2A22', '#FFFFFF'], dark: [T.ink, T.text] };
+const KINDS = { primary: [T.orange, T.ink], quiet: [T.raised, T.text], danger: ['#8F2A22', '#FFFFFF'], gold: [T.gold, T.ink], green: [T.green, T.ink], dark: [T.ink, T.text] };
 export const Button = ({ children, onClick, kind = 'primary', disabled, style }) => (
-  <button type="button" onClick={onClick} disabled={disabled} style={{ minHeight: 56, width: '100%', boxSizing: 'border-box', border: 0, borderRadius: 16, background: KINDS[kind][0], color: KINDS[kind][1], fontFamily: BODY, fontWeight: 700, fontSize: 18, padding: '0 18px', cursor: disabled ? 'wait' : 'pointer', opacity: disabled ? 0.6 : 1, ...style }}>{children}</button>
+  <button type="button" onClick={onClick} disabled={disabled} style={{ minHeight: 56, width: '100%', boxSizing: 'border-box', border: 0, borderRadius: 16, background: KINDS[kind][0], color: KINDS[kind][1], fontFamily: BODY, fontWeight: 700, fontSize: 18, padding: '0 18px', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, ...style }}>{children}</button>
 );
 export const TextButton = ({ children, onClick, color = T.orangeText, style }) => (
   <button type="button" onClick={onClick} style={{ minHeight: 44, border: 0, background: 'transparent', color, fontFamily: BODY, fontWeight: 600, fontSize: 16, padding: 0, cursor: 'pointer', ...style }}>{children}</button>

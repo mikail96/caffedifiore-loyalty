@@ -3,10 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { auth } from '../config/firebase.js';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { COLORS, FONTS } from '../config/constants.js';
+import { T, Header, IconButton, Button, Field, Icon, Message, Title, page, SAFE_BOTTOM } from '../ui/fiore.jsx';
+import { Segmented } from '../ui/panel.jsx';
 import { staffLogin, authErrorMessage, ADMIN_EMAIL } from '../services/authService.js';
-
-const f = FONTS;
 
 export default function BusinessLogin() {
   const navigate = useNavigate();
@@ -18,6 +17,8 @@ export default function BusinessLogin() {
   const [adminPass, setAdminPass] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [pinFocus, setPinFocus] = useState(false);
 
   const handleStaffLogin = async () => {
     if (!staffUser.trim() || !staffPin.trim()) { setError('Kullanıcı adı ve PIN girin'); return; }
@@ -49,78 +50,39 @@ export default function BusinessLogin() {
     setLoading(false);
   };
 
-  const inputStyle = {
-    width: '100%', padding: '14px 16px', borderRadius: 14,
-    border: `1.5px solid ${COLORS.divider}`, fontSize: 14, color: COLORS.fioreBeyaz,
-    boxSizing: 'border-box', background: COLORS.warmGray, outline: 'none', fontFamily: f.body,
-  };
+  const submit = tab === 'staff' ? handleStaffLogin : handleAdminLogin;
 
   return (
-    <div style={{ minHeight: '100vh', background: `radial-gradient(ellipse at 50% 30%, #1A1410 0%, ${COLORS.cream} 70%)`, fontFamily: f.body }}>
-      <div style={{ padding: '50px 24px 24px', textAlign: 'center' }}>
-        <img src="/icons/logo-white.png" alt="CaffeDiFiore" style={{ height: 42 }} />
-        <div style={{ fontSize: 13, color: COLORS.fioreOrange, fontFamily: FONTS.script, marginTop: 10, letterSpacing: 2 }}>Sei Perfetto</div>
-      </div>
+    <div style={{ ...page, display: 'flex', flexDirection: 'column' }}>
+      <Header left={<IconButton name="back" label="Ana sayfaya dön" onClick={() => navigate('/')} />} />
+      <form onSubmit={e => { e.preventDefault(); if (!loading) submit(); }} style={{ flex: 1, marginTop: 12, background: T.sheet, borderRadius: '30px 30px 0 0', padding: `28px 24px calc(26px + ${SAFE_BOTTOM})`, display: 'flex', flexDirection: 'column', gap: 22 }}>
+        <Title>İşletme girişi</Title>
+        <Segmented label="Giriş türü" options={[['staff', 'Personel'], ['admin', 'Admin']]} value={tab} onChange={k => { setTab(k); setError(''); }} />
 
-      <div style={{ background: COLORS.cardBg, borderRadius: '28px 28px 0 0', minHeight: 'calc(100vh - 150px)', padding: '28px 24px' }}>
-        <div style={{ fontSize: 22, fontWeight: 700, marginBottom: 4, color: COLORS.fioreBeyaz }}>İşletme Girişi</div>
-        <div style={{ fontSize: 13, color: COLORS.gray, marginBottom: 22 }}>Personel veya Admin olarak giriş yap</div>
-
-        {/* Tab seçimi */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 24 }}>
-          {[['staff', 'Personel'], ['admin', 'Admin']].map(([k, l]) => (
-            <div key={k} onClick={() => { setTab(k); setError(''); }} style={{
-              flex: 1, padding: '12px', borderRadius: 50, textAlign: 'center',
-              fontWeight: 700, fontSize: 13, cursor: 'pointer',
-              background: tab === k ? COLORS.fioreSiyah : COLORS.warmGray,
-              color: tab === k ? COLORS.fioreBeyaz : COLORS.grayDark,
-              transition: 'all 0.2s',
-            }}>{l}</div>
-          ))}
-        </div>
-
-        {/* Personel */}
-        {tab === 'staff' && <>
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>Kullanıcı Adı</div>
-            <input placeholder="kullanıcı adı" value={staffUser} onChange={e => setStaffUser(e.target.value)} style={inputStyle} autoCapitalize="off" autoCorrect="off" />
+        {tab === 'staff' ? <>
+          <Field label="Kullanıcı adı" placeholder="ad.soyad" autoCapitalize="off" autoCorrect="off" autoComplete="username" value={staffUser} onChange={e => setStaffUser(e.target.value)} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label htmlFor="staff-pin" style={{ fontSize: 15, fontWeight: 600, color: T.soft }}>PIN kodu</label>
+            <div style={{ position: 'relative', display: 'flex', gap: 10 }}>
+              {[0, 1, 2, 3].map(i => (
+                <span key={i} aria-hidden="true" style={{ flex: 1, height: 62, borderRadius: 14, background: T.raised, border: `${pinFocus && i === Math.min(staffPin.length, 3) ? 2 : 1}px solid ${pinFocus && i === Math.min(staffPin.length, 3) ? T.orange : T.border}`, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {i < staffPin.length && <span style={{ width: 13, height: 13, borderRadius: 7, background: T.text }} />}
+                </span>
+              ))}
+              <input id="staff-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={staffPin} onFocus={() => setPinFocus(true)} onBlur={() => setPinFocus(false)} onChange={e => { if (/^\d{0,4}$/.test(e.target.value)) setStaffPin(e.target.value); }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: 17, border: 0 }} />
+            </div>
           </div>
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>PIN Kodu (4 hane)</div>
-            <input type="password" placeholder="● ● ● ●" value={staffPin} onChange={e => { if (/^\d{0,4}$/.test(e.target.value)) setStaffPin(e.target.value); }} style={{ ...inputStyle, letterSpacing: 8, textAlign: 'center', fontSize: 20 }} maxLength={4} inputMode="numeric" />
-          </div>
-
-          {error && <div style={{ background: 'rgba(217,68,68,0.06)', borderRadius: 14, padding: '12px 16px', marginBottom: 16, borderLeft: `3px solid ${COLORS.red}` }}><div style={{ fontSize: 12, color: COLORS.red, fontWeight: 600 }}>{error}</div></div>}
-
-          <div onClick={loading ? undefined : handleStaffLogin} style={{ background: loading ? COLORS.warmGray : COLORS.fioreOrange, color: '#fff', borderRadius: 50, padding: '16px', textAlign: 'center', fontWeight: 700, fontSize: 15, cursor: loading ? 'wait' : 'pointer' }}>
-            {loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}
-          </div>
-
-          <div style={{ textAlign: 'center', marginTop: 16, fontSize: 12, color: COLORS.gray }}>
-            PIN'ini mi unuttun? <span style={{ color: COLORS.fioreOrange, fontWeight: 700 }}>Yöneticine sor</span>
-          </div>
+        </> : <>
+          <Field label="Kullanıcı adı" placeholder="admin kullanıcı adı" autoCapitalize="off" autoCorrect="off" autoComplete="username" value={adminUser} onChange={e => setAdminUser(e.target.value)} />
+          <Field label="Şifre" type={showPass ? 'text' : 'password'} placeholder="Şifren" autoComplete="current-password" value={adminPass} onChange={e => setAdminPass(e.target.value)}
+            suffix={<button type="button" aria-label={showPass ? 'Şifreyi gizle' : 'Şifreyi göster'} onClick={() => setShowPass(!showPass)} style={{ position: 'absolute', right: 5, top: 5, width: 44, height: 44, border: 0, background: 'transparent', color: T.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name={showPass ? 'eyeOff' : 'eye'} size={22} /></button>} />
         </>}
 
-        {/* Admin */}
-        {tab === 'admin' && <>
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>Kullanıcı Adı</div>
-            <input placeholder="admin kullanıcı adı" value={adminUser} onChange={e => setAdminUser(e.target.value)} style={inputStyle} autoCapitalize="off" />
-          </div>
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.grayDark, marginBottom: 6 }}>Şifre</div>
-            <input type="password" placeholder="••••••••" value={adminPass} onChange={e => setAdminPass(e.target.value)} style={inputStyle} />
-          </div>
-
-          {error && <div style={{ background: 'rgba(217,68,68,0.06)', borderRadius: 14, padding: '12px 16px', marginBottom: 16, borderLeft: `3px solid ${COLORS.red}` }}><div style={{ fontSize: 12, color: COLORS.red, fontWeight: 600 }}>{error}</div></div>}
-
-          <div onClick={loading ? undefined : handleAdminLogin} style={{ background: loading ? COLORS.grayLight : COLORS.fioreSiyah, color: COLORS.fioreBeyaz, borderRadius: 50, padding: '16px', textAlign: 'center', fontWeight: 700, fontSize: 15, cursor: loading ? 'wait' : 'pointer' }}>
-            {loading ? 'Giriş yapılıyor...' : 'Admin Girişi'}
-          </div>
-        </>}
-
-        <div onClick={() => navigate('/')} style={{ textAlign: 'center', marginTop: 22, fontSize: 13, color: COLORS.gray, cursor: 'pointer' }}>← Ana Sayfa</div>
-      </div>
+        {error && <Message>{error}</Message>}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        <Button onClick={submit} disabled={loading}>{loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}</Button>
+        {tab === 'staff' && <p style={{ marginTop: 'auto', fontSize: 16, lineHeight: 1.4, color: T.muted, textAlign: 'center' }}>PIN kodunu unuttuysan yöneticinden yenisini iste.</p>}
+      </form>
     </div>
   );
 }
