@@ -3,7 +3,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { auth, db } from '../../config/firebase.js';
 import { updatePassword } from 'firebase/auth';
-import { collection, getDocs, doc, getDoc, updateDoc, addDoc, deleteDoc, setDoc, serverTimestamp, increment, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, updateDoc, addDoc, deleteDoc, setDoc, serverTimestamp, increment, query, where, orderBy, limit, Timestamp, deleteField } from 'firebase/firestore';
 import { COLORS, FONTS, STAMP_CATEGORIES, STAMP_CONFIG } from '../../config/constants.js';
 import { MENU_DATA } from '../../config/menu-data.js';
 import { loadMenu, groupByCategory, getCategories } from '../../services/menuService.js';
@@ -292,26 +292,20 @@ export default function AdminPanel() {
         <C style={{ marginTop: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: adminEdit ? 12 : 0 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: COLORS.fioreBeyaz }}>Admin Ayarları</div>
-            {!adminEdit && <div onClick={async () => { const snap = await getDocs(collection(db, 'settings')); const ad = snap.docs.find(d => d.id === 'admin'); if (ad) { const d = ad.data(); setAdminForm({ username: d.username || '', password: d.password || '', phone: d.phone || '' }); setAdminEdit(true); } }} style={{ fontSize: 12, color: COLORS.blue, fontWeight: 700, cursor: 'pointer', background: COLORS.blueBg, padding: '5px 12px', borderRadius: 8 }}>Düzenle</div>}
+            {!adminEdit && <div onClick={async () => { const snap = await getDocs(collection(db, 'settings')); const ad = snap.docs.find(d => d.id === 'admin'); if (ad) { const d = ad.data(); setAdminForm({ username: d.username || '', password: '', phone: d.phone || '' }); setAdminEdit(true); } }} style={{ fontSize: 12, color: COLORS.blue, fontWeight: 700, cursor: 'pointer', background: COLORS.blueBg, padding: '5px 12px', borderRadius: 8 }}>Düzenle</div>}
           </div>
           {adminEdit && <div>
-            <Inp label="Kullanıcı Adı" value={adminForm.username} onChange={v => setAdminForm(p => ({ ...p, username: v }))} />
-            <Inp label="Şifre" value={adminForm.password} onChange={v => setAdminForm(p => ({ ...p, password: v }))} />
+            <Inp label="Yeni Şifre (boş bırakırsan değişmez)" value={adminForm.password} onChange={v => setAdminForm(p => ({ ...p, password: v }))} />
             <Inp label="Telefon" value={adminForm.phone} onChange={v => setAdminForm(p => ({ ...p, phone: v }))} placeholder="+905XXXXXXXXX" />
             <div style={{ display: 'flex', gap: 8 }}>
               <div style={{ flex: 1 }}><Bt onClick={async () => {
-                const updates = { ...adminForm };
-                // Şifre değiştiyse hashle (64 karakter hash değilse yeni şifre)
-                if (updates.password && updates.password.length < 60) {
-                  if (updates.password.length < 8) { msg('Şifre en az 8 karakter olmalı', 'error'); return; }
-                  // Asıl giriş şifresi Firebase Auth'ta — önce orayı güncelle
-                  if (auth.currentUser) {
-                    try { await updatePassword(auth.currentUser, updates.password); }
-                    catch (e) { msg(e.code === 'auth/requires-recent-login' ? 'Güvenlik için çıkış yapıp tekrar girin, sonra şifreyi değiştirin' : 'Şifre değiştirilemedi', 'error'); return; }
-                  }
-                  updates.password = await hashPin(updates.password);
+                if (adminForm.password) {
+                  if (adminForm.password.length < 8) { msg('Şifre en az 8 karakter olmalı', 'error'); return; }
+                  try { await updatePassword(auth.currentUser, adminForm.password); }
+                  catch (e) { msg(e.code === 'auth/requires-recent-login' ? 'Güvenlik için çıkış yapıp tekrar girin, sonra şifreyi değiştirin' : 'Şifre değiştirilemedi', 'error'); return; }
                 }
-                await updateDoc(doc(db, 'settings', 'admin'), updates);
+                try { await updateDoc(doc(db, 'settings', 'admin'), { phone: adminForm.phone, password: deleteField() }); }
+                catch (e) { msg('Telefon kaydedilemedi', 'error'); return; }
                 setAdminEdit(null); msg('Admin güncellendi!');
               }} color={COLORS.green} sm>Kaydet</Bt></div>
               <div style={{ flex: 1 }}><Bt onClick={() => setAdminEdit(null)} color={COLORS.gray} sm>İptal</Bt></div>

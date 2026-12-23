@@ -1,20 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { auth, db } from '../config/firebase.js';
-import { collection, query, where, getDocs, doc, getDoc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../config/firebase.js';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { COLORS, FONTS } from '../config/constants.js';
-import { hashPin } from '../utils/helpers.js';
+import { staffLogin, authErrorMessage, ADMIN_EMAIL } from '../services/authService.js';
 
 const f = FONTS;
-const MAX_ATTEMPTS = 5;
-const LOCK_MINUTES = 15;
-const ADMIN_EMAIL_DOMAIN = 'caffedifiore-loyalty.firebaseapp.com';
 
 export default function BusinessLogin() {
   const navigate = useNavigate();
-  const { loginAsStaff, loginAsAdmin } = useAuth();
+  const { refreshUser } = useAuth();
   const [tab, setTab] = useState('staff');
   const [staffUser, setStaffUser] = useState('');
   const [staffPin, setStaffPin] = useState('');
@@ -23,134 +19,32 @@ export default function BusinessLogin() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const checkBruteForce = async (identifier) => {
-    try {
-      const snap = await getDoc(doc(db, 'loginAttempts', identifier));
-      if (snap.exists()) {
-        const data = snap.data();
-        if (data.locked && data.lockedUntil?.seconds > Date.now() / 1000) {
-          const remaining = Math.ceil((data.lockedUntil.seconds - Date.now() / 1000) / 60);
-          return `Çok fazla yanlış deneme. ${remaining} dk bekleyin.`;
-        }
-      }
-    } catch (e) {}
-    return null;
-  };
-
-  const recordAttempt = async (identifier, success) => {
-    try {
-      const ref = doc(db, 'loginAttempts', identifier);
-      const snap = await getDoc(ref);
-      if (success) {
-        await updateDoc(ref, { attempts: 0, locked: false }).catch(() => {});
-        return;
-      }
-      const current = snap.exists() ? (snap.data().attempts || 0) : 0;
-      const newCount = current + 1;
-      const data = { attempts: newCount, lastAttempt: serverTimestamp(), locked: newCount >= MAX_ATTEMPTS };
-      if (newCount >= MAX_ATTEMPTS) data.lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60000);
-      if (snap.exists()) await updateDoc(ref, data);
-      else await addDoc(collection(db, 'loginAttempts'), { ...data }); // fallback
-    } catch (e) {}
-  };
-
   const handleStaffLogin = async () => {
     if (!staffUser.trim() || !staffPin.trim()) { setError('Kullanıcı adı ve PIN girin'); return; }
     if (staffPin.length !== 4) { setError('PIN 4 haneli olmalıdır'); return; }
     setLoading(true); setError('');
-
-    // Brute-force kontrolü
-    const lockMsg = await checkBruteForce('staff_' + staffUser.trim().toLowerCase());
-    if (lockMsg) { setError(lockMsg); setLoading(false); return; }
-
     try {
-      const q = query(collection(db, 'staff'), where('username', '==', staffUser.trim().toLowerCase()), where('status', '==', 'active'));
-      const snapshot = await getDocs(q);
-      if (snapshot.empty) { setError('Kullanıcı bulunamadı'); await recordAttempt('staff_' + staffUser.trim().toLowerCase(), false); setLoading(false); return; }
-      const staffDoc = snapshot.docs[0];
-      const staffData = { id: staffDoc.id, ...staffDoc.data() };
-
-      // PIN kontrolü: hash karşılaştır, düz metin fallback + otomatik migration
-      const hashedPin = await hashPin(staffPin);
-      if (staffData.pin === hashedPin) {
-        // Zaten hashli, eşleşti
-      } else if (staffData.pin === staffPin) {
-        // Düz metin eşleşti — hash'e migrate et
-        await updateDoc(doc(db, 'staff', staffDoc.id), { pin: hashedPin });
-      } else {
-        setError('PIN hatalı');
-        await recordAttempt('staff_' + staffUser.trim().toLowerCase(), false);
-        setLoading(false); return;
-      }
-
-      await recordAttempt('staff_' + staffUser.trim().toLowerCase(), true);
-      await loginAsStaff(staffData);
-      navigate('/personel');
-    } catch (err) { setError('Giriş sırasında hata oluştu'); }
+      // PIN sunucuda doğrulanır
+      const s = await staffLogin({ username: staffUser.trim().toLowerCase(), pin: staffPin });
+      await signInWithEmailAndPassword(auth, s.email, s.password);
+      if (await refreshUser()) navigate('/personel');
+      else setError('Giriş tamamlanamadı. Tekrar deneyin.');
+    } catch (err) { setError(authErrorMessage(err)); }
     setLoading(false);
   };
 
   const handleAdminLogin = async () => {
     if (!adminUser.trim() || !adminPass.trim()) { setError('Kullanıcı adı ve şifre girin'); return; }
     setLoading(true); setError('');
-
-    const lockMsg = await checkBruteForce('admin_' + adminUser.trim());
-    if (lockMsg) { setError(lockMsg); setLoading(false); return; }
-
-    const email = `${adminUser.trim().toLowerCase()}@${ADMIN_EMAIL_DOMAIN}`;
-
+    const email = `${adminUser.trim().toLowerCase()}@${ADMIN_EMAIL.split('@')[1]}`;
     try {
-      // 1) Firebase Auth ile dene
+      if (email !== ADMIN_EMAIL) throw { code: 'auth/invalid-credential' };
       await signInWithEmailAndPassword(auth, email, adminPass);
-      await recordAttempt('admin_' + adminUser.trim(), true);
-      // Auth başarılı — role AuthContext'te onAuthStateChanged ile set edilecek
+      await refreshUser();
       navigate('/admin');
-    } catch (authErr) {
-      if (authErr.code === 'auth/user-not-found' || authErr.code === 'auth/invalid-credential') {
-        // 2) Firebase Auth'ta yok — Firestore'dan kontrol et + migrate et
-        try {
-          const settingsDoc = await getDoc(doc(db, 'settings', 'admin'));
-          if (!settingsDoc.exists()) { setError('Admin ayarları bulunamadı'); setLoading(false); return; }
-          const adminData = settingsDoc.data();
-
-          if (adminUser.trim() !== adminData.username) {
-            setError('Kullanıcı adı hatalı');
-            await recordAttempt('admin_' + adminUser.trim(), false);
-            setLoading(false); return;
-          }
-
-          // Şifre kontrolü: hash + düz metin fallback
-          const hashedPass = await hashPin(adminPass);
-          if (adminData.password !== hashedPass && adminData.password !== adminPass) {
-            setError('Şifre hatalı');
-            await recordAttempt('admin_' + adminUser.trim(), false);
-            setLoading(false); return;
-          }
-
-          // Firestore eşleşti — Firebase Auth hesabı oluştur (otomatik migration)
-          try {
-            await createUserWithEmailAndPassword(auth, email, adminPass);
-            // Firestore'da admin email'i kaydet
-            await updateDoc(doc(db, 'settings', 'admin'), { authEmail: email, password: hashedPass });
-          } catch (createErr) {
-            // auth/email-already-in-use olabilir — şifre yanlıştı demek
-            if (createErr.code === 'auth/email-already-in-use') {
-              setError('Şifre hatalı');
-              await recordAttempt('admin_' + adminUser.trim(), false);
-              setLoading(false); return;
-            }
-            // Diğer hatalar — migration başarısız ama Firestore ile devam et
-            console.warn('Auth migration failed:', createErr.code);
-          }
-
-          await recordAttempt('admin_' + adminUser.trim(), true);
-          await loginAsAdmin({ ...adminData, role: 'admin' });
-          navigate('/admin');
-        } catch (fsErr) { setError('Giriş sırasında hata oluştu'); }
-      } else {
-        setError(authErr.code === 'auth/too-many-requests' ? 'Çok fazla deneme. Biraz bekleyin.' : 'Şifre hatalı');
-        await recordAttempt('admin_' + adminUser.trim(), false);
-      }
+    } catch (err) {
+      setError(err.code === 'auth/too-many-requests' ? 'Çok fazla deneme. Biraz bekleyin.'
+        : err.code === 'auth/network-request-failed' ? 'İnternet bağlantınızı kontrol edin.' : 'Kullanıcı adı veya şifre hatalı');
     }
     setLoading(false);
   };

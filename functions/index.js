@@ -5,6 +5,7 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const { getAuth } = require("firebase-admin/auth");
+const identity = require("./identity");
 
 initializeApp();
 const db = getFirestore();
@@ -23,6 +24,25 @@ function calculateLevel(totalStamps, currentLevel, manualGoat) {
   if (totalStamps >= MUDAVIM_THRESHOLD) return 'mudavim';
   return 'misafir';
 }
+
+// Geçiş dönemi: true iken eski (kimliksiz) istekler de kabul edilir
+const ALLOW_LEGACY = true;
+const RELOGIN = 'Güvenlik güncellemesi: uygulamayı kapatıp açın ve tekrar giriş yapın';
+
+// İşlemi yapan personel/admin — istemcinin gönderdiği staffId/isAdmin'e değil, oturuma bakılır
+function operator(request) {
+  const who = identity.whoIs(request);
+  if (who.kind === 'admin') return { isAdmin: true, staffId: 'admin' };
+  if (who.kind === 'staff') return { isAdmin: false, staffId: who.staffId };
+  if (ALLOW_LEGACY) return { isAdmin: !!request.data.isAdmin, staffId: request.data.staffId };
+  throw new HttpsError('unauthenticated', RELOGIN);
+}
+
+const REGION = { region: "europe-west1" };
+exports.staffLogin = onCall(REGION, identity.staffLogin);
+exports.customerLogin = onCall(REGION, identity.customerLogin);
+exports.customerPasswordReset = onCall(REGION, identity.customerPasswordReset);
+exports.registerCustomer = onCall(REGION, identity.registerCustomer);
 
 // Personel/admin doğrulama
 async function verifyStaff(staffId) {
@@ -47,7 +67,8 @@ function resolveBranch(staff, requested) {
  * Damga Ekle (Callable)
  */
 exports.addStamp = onCall({ region: "europe-west1" }, async (request) => {
-  const { customerId, staffId, branchId, productCategory, isAdmin } = request.data;
+  const { customerId, branchId, productCategory } = request.data;
+  const { staffId, isAdmin } = operator(request);
   if (!customerId || !staffId) throw new HttpsError('invalid-argument', 'customerId ve staffId gerekli');
 
   const staff = isAdmin ? { isAdmin: true, name: 'Admin QR', branch: branchId || '' } : await verifyStaff(staffId);
@@ -131,7 +152,8 @@ exports.addStamp = onCall({ region: "europe-west1" }, async (request) => {
  * Sadakat Ücretsiz Kullan (Callable)
  */
 exports.redeemFree = onCall({ region: "europe-west1" }, async (request) => {
-  const { customerId, staffId, branchId, isAdmin } = request.data;
+  const { customerId, branchId } = request.data;
+  const { staffId, isAdmin } = operator(request);
   if (!customerId || !staffId) throw new HttpsError('invalid-argument', 'customerId ve staffId gerekli');
 
   if (!isAdmin) await verifyStaff(staffId);
@@ -175,7 +197,8 @@ exports.redeemFree = onCall({ region: "europe-west1" }, async (request) => {
  * GOAT Aylık Ücretsiz Kullan (Callable)
  */
 exports.redeemGoatMonthly = onCall({ region: "europe-west1" }, async (request) => {
-  const { customerId, staffId, branchId, isAdmin } = request.data;
+  const { customerId, branchId } = request.data;
+  const { staffId, isAdmin } = operator(request);
   if (!customerId || !staffId) throw new HttpsError('invalid-argument', 'customerId ve staffId gerekli');
 
   if (!isAdmin) await verifyStaff(staffId);
@@ -220,6 +243,7 @@ exports.redeemGoatMonthly = onCall({ region: "europe-west1" }, async (request) =
  */
 exports.adminAdjustStamp = onCall({ region: "europe-west1" }, async (request) => {
   const { customerId, action } = request.data; // action: 'add' veya 'remove'
+  if (!ALLOW_LEGACY && identity.whoIs(request).kind !== 'admin') throw new HttpsError('permission-denied', 'Yetkisiz');
   if (!customerId || !action) throw new HttpsError('invalid-argument', 'customerId ve action gerekli');
 
   const custRef = db.collection('customers').doc(customerId);
@@ -466,6 +490,8 @@ exports.cleanupOldLogs = onSchedule(
 exports.deleteCustomer = onCall({ region: "europe-west1" }, async (request) => {
   const { customerId } = request.data;
   if (!customerId) throw new HttpsError('invalid-argument', 'customerId gerekli');
+  const who = identity.whoIs(request);
+  if (!ALLOW_LEGACY && who.kind !== 'admin' && who.uid !== customerId) throw new HttpsError('permission-denied', 'Yetkisiz');
 
   // Firestore'dan müşteri verisini al
   const custRef = db.collection('customers').doc(customerId);

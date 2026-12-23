@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { auth, db } from '../config/firebase.js';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { ADMIN_EMAIL, STAFF_PREFIX } from '../services/authService.js';
 
 const AuthContext = createContext(null);
 
@@ -14,11 +15,30 @@ export function AuthProvider({ children }) {
   const snapshotUnsub = useRef(null);
   const loginGrace = useRef(false); // Login sonrası koruma
 
-  const ADMIN_DOMAIN = 'caffedifiore-loyalty.firebaseapp.com';
-
   const loadCustomerData = async (uid) => {
     const snap = await getDoc(doc(db, 'customers', uid));
     if (snap.exists()) { setUserData(snap.data()); setRole('customer'); return true; }
+    return false;
+  };
+
+  const loadAdmin = async () => {
+    let data = {};
+    try { const s = await getDoc(doc(db, 'settings', 'admin')); if (s.exists()) data = s.data(); } catch (e) {}
+    setUserData({ ...data, role: 'admin' }); setRole('admin');
+  };
+
+  // Personel oturumu: uid = staff_<personel id>
+  const loadStaff = async (uid) => {
+    const id = uid.slice(STAFF_PREFIX.length);
+    try {
+      const s = await getDoc(doc(db, 'staff', id));
+      if (s.exists() && s.data().status === 'active') {
+        const { pin, ...data } = s.data();
+        setUserData({ id, ...data }); setRole('staff');
+        return true;
+      }
+    } catch (e) { if (e.code !== 'permission-denied') return false; }
+    await signOut(auth).catch(() => {}); // pasif/silinmiş personel
     return false;
   };
 
@@ -27,24 +47,13 @@ export function AuthProvider({ children }) {
       if (snapshotUnsub.current) { snapshotUnsub.current(); snapshotUnsub.current = null; }
 
       if (firebaseUser) {
-        // Admin kontrolü — email domain'den tanı
-        if (firebaseUser.email?.endsWith(`@${ADMIN_DOMAIN}`)) {
-          setUser(firebaseUser);
-          // Admin ise Firestore'dan admin verilerini yükle
-          try {
-            const settingsSnap = await getDoc(doc(db, 'settings', 'admin'));
-            if (settingsSnap.exists()) {
-              setUserData({ ...settingsSnap.data(), role: 'admin' });
-              setRole('admin');
-            }
-          } catch (e) {}
-          setLoading(false);
-          return; // Admin için session listener kurma
-        }
+        setUser(firebaseUser);
+        if (firebaseUser.email === ADMIN_EMAIL) { await loadAdmin(); setLoading(false); return; }
+        if (firebaseUser.uid.startsWith(STAFF_PREFIX)) { await loadStaff(firebaseUser.uid); setLoading(false); return; }
 
         // Müşteri akışı
-        setUser(firebaseUser);
-        await loadCustomerData(firebaseUser.uid);
+        await loadCustomerData(firebaseUser.uid).catch(() => {});
+        if (auth.currentUser?.uid !== firebaseUser.uid) return; // bu arada başka hesapla giriş yapıldı
 
         // Login sonrası 3sn koruma — sessionId yazılmasını bekle
         loginGrace.current = true;
@@ -80,12 +89,14 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  // Giriş ekranları yönlendirmeden önce rolün yüklenmesini bekler
   const refreshUser = async () => {
-    if (auth.currentUser) await loadCustomerData(auth.currentUser.uid);
+    const u = auth.currentUser;
+    if (!u) return false;
+    if (u.email === ADMIN_EMAIL) { await loadAdmin(); return true; }
+    if (u.uid.startsWith(STAFF_PREFIX)) return loadStaff(u.uid);
+    return loadCustomerData(u.uid);
   };
-
-  const loginAsStaff = async (d) => { setUserData(d); setRole('staff'); };
-  const loginAsAdmin = async (d) => { setUserData(d); setRole('admin'); };
 
   const logout = async () => {
     if (snapshotUnsub.current) { snapshotUnsub.current(); snapshotUnsub.current = null; }
@@ -95,7 +106,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userData, role, loading, loginAsStaff, loginAsAdmin, logout, refreshUser, setUserData, sessionKicked, setSessionKicked }}>
+    <AuthContext.Provider value={{ user, userData, role, loading, logout, refreshUser, setUserData, sessionKicked, setSessionKicked }}>
       {children}
     </AuthContext.Provider>
   );

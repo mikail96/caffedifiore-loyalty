@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { auth, db } from '../../config/firebase.js';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp, collection, getDocs, query, where, updateDoc, increment, getDocsFromServer } from 'firebase/firestore';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, updateDoc } from 'firebase/firestore';
+import { customerLogin, customerPasswordReset, registerCustomer, authErrorMessage } from '../../services/authService.js';
 import { COLORS, FONTS } from '../../config/constants.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 
@@ -24,31 +25,6 @@ export default function CustomerLogin() {
   const [success, setSuccess] = useState('');
   const [showPass, setShowPass] = useState(false);
 
-  // Telefon → Firestore'dan email bul
-  const findEmailByPhone = async (phoneNum) => {
-    const clean = phoneNum.replace(/\D/g, '');
-    const digits = clean.startsWith('0') ? clean.slice(1) : clean;
-    
-    // Birden fazla format dene
-    const formats = [
-      '+90' + digits,
-      '90' + digits,
-      '0' + digits,
-      digits,
-      '+90' + clean,
-    ];
-    
-    // Tek sorguda tüm formatları dene, cache'ten değil sunucudan oku
-    // (zayıf ağda getDocs boş cache döndürüp "hesap bulunamadı" diyordu)
-    const unique = [...new Set(formats)];
-    const q = query(collection(db, 'customers'), where('phone', 'in', unique));
-    let snap;
-    try { snap = await getDocsFromServer(q); }
-    catch (e) { await new Promise(r => setTimeout(r, 1500)); snap = await getDocsFromServer(q); }
-    if (!snap.empty) return snap.docs[0].data().email;
-    return null;
-  };
-
   // Giriş yap
   const [loginAttempts, setLoginAttempts] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
@@ -69,10 +45,8 @@ export default function CustomerLogin() {
     let finished = false;
     const timeout = setTimeout(() => { if (!finished) setError('Bağlantı yavaş, lütfen bekleyin...'); }, 30000);
 
-    let customerEmail = null;
     try {
-      customerEmail = await findEmailByPhone(phone);
-      if (!customerEmail) { clearTimeout(timeout); setError('Bu numarayla hesap bulunamadı. Kayıt olun.'); setLoading(false); return; }
+      const { email: customerEmail } = await customerLogin({ phone: clean, password });
       await signInWithEmailAndPassword(auth, customerEmail, password);
       setLoginAttempts(0);
       const sid = Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -83,21 +57,14 @@ export default function CustomerLogin() {
       navigate('/musteri');
     } catch (err) {
       finished = true; clearTimeout(timeout);
-      const newAttempts = loginAttempts + 1;
-      setLoginAttempts(newAttempts);
-      if (newAttempts >= 5) {
-        const lockTime = Date.now() + 15 * 60 * 1000;
-        setLockUntil(lockTime);
-        setError('5 yanlış deneme. 15 dakika boyunca giriş yapılamaz.');
-      } else if (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
-        setError(`Şifre hatalı. (${5 - newAttempts} deneme hakkınız kaldı)`);
-      } else if (err.code === 'auth/too-many-requests') {
-        setError('Çok fazla deneme. Biraz bekleyin.');
-      } else if (err.code === 'auth/network-request-failed' || err.code === 'unavailable') {
-        setError('İnternet bağlantınızı kontrol edin.');
-      } else {
-        setError('Giriş hatası. Bilgilerinizi kontrol edin.');
-      }
+      if (err.code === 'functions/permission-denied') {
+        const newAttempts = loginAttempts + 1;
+        setLoginAttempts(newAttempts);
+        if (newAttempts >= 5) {
+          setLockUntil(Date.now() + 15 * 60 * 1000); setLoginAttempts(0);
+          setError('5 yanlış deneme. 15 dakika boyunca giriş yapılamaz.');
+        } else setError(`Şifre hatalı. (${5 - newAttempts} deneme hakkınız kaldı)`);
+      } else setError(authErrorMessage(err));
     }
     setLoading(false);
   };
@@ -111,64 +78,17 @@ export default function CustomerLogin() {
     if (password.length < 6) { setError('Şifre en az 6 karakter olmalı'); return; }
     setLoading(true); setError('');
     try {
-      // Telefon numarası mükerrer kontrolü
-      const phoneFormatted = '+90' + (clean.startsWith('0') ? clean.slice(1) : clean);
-      const phoneQuery = query(collection(db, 'customers'), where('phone', '==', phoneFormatted));
-      const phoneSnap = await getDocs(phoneQuery);
-      if (!phoneSnap.empty) {
-        setError('Bu telefon numarası zaten kayıtlı.');
-        setLoading(false); return;
-      }
-
-      const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      const uid = cred.user.uid;
-
-      // Referans kodu oluştur
-      const refCode = name.trim().toUpperCase().replace(/\s/g, '').slice(0, 5) +
-        Math.random().toString(36).slice(2, 6).toUpperCase();
-
-      // Davet kodu kontrolü
-      let referredByUid = null;
-      if (refInput.trim()) {
-        const refQuery = query(collection(db, 'customers'), where('referralCode', '==', refInput.trim().toUpperCase()));
-        const refSnap = await getDocs(refQuery);
-        if (!refSnap.empty) {
-          referredByUid = refSnap.docs[0].id;
-          await updateDoc(doc(db, 'customers', referredByUid), { referralCount: increment(1) });
-        }
-      }
-
+      const mail = email.trim().toLowerCase();
+      await registerCustomer({ phone: clean, name: name.trim(), email: mail, password, birthDate: birth || '', referralCode: refInput.trim() });
+      await signInWithEmailAndPassword(auth, mail, password);
       const sid = Date.now().toString(36) + Math.random().toString(36).slice(2);
-      await setDoc(doc(db, 'customers', uid), {
-        name: name.trim(),
-        phone: phoneFormatted,
-        email: email.trim().toLowerCase(),
-        birthDate: birth || null,
-        level: 'misafir',
-        currentCard: 0,
-        totalStamps: 0,
-        goatMonthlyUsed: false,
-        referralCode: refCode,
-        referredBy: referredByUid,
-        referralCount: 0,
-        qrSecret: Math.random().toString(36).slice(2, 15),
-        sessionId: sid,
-        createdAt: serverTimestamp(),
-      });
+      try { await updateDoc(doc(db, 'customers', auth.currentUser.uid), { sessionId: sid }); } catch(e) {}
       sessionStorage.setItem('cdf_session', sid);
 
       await refreshUser();
       navigate('/musteri');
     } catch (err) {
-      if (err.code === 'auth/email-already-in-use') {
-        setError('Bu e-posta adresi zaten kayıtlı.');
-      } else if (err.code === 'auth/weak-password') {
-        setError('Şifre çok zayıf. En az 6 karakter girin.');
-      } else if (err.code === 'auth/invalid-email') {
-        setError('Geçersiz e-posta adresi.');
-      } else {
-        setError(`Kayıt hatası: ${err.message}`);
-      }
+      setError(authErrorMessage(err));
     }
     setLoading(false);
   };
@@ -179,12 +99,10 @@ export default function CustomerLogin() {
     if (clean.length < 10) { setError('Telefon numaranızı girin'); return; }
     setLoading(true); setError(''); setSuccess('');
     try {
-      const customerEmail = await findEmailByPhone(phone);
-      if (!customerEmail) { setError('Bu numarayla hesap bulunamadı.'); setLoading(false); return; }
-      await sendPasswordResetEmail(auth, customerEmail);
-      setSuccess(`Şifre sıfırlama bağlantısı ${customerEmail.replace(/(.{3})(.*)(@.*)/, '$1***$3')} adresine gönderildi! İstenmeyen (spam) kutunuzu kontrol etmeyi unutmayın.`);
+      const { maskedEmail } = await customerPasswordReset({ phone: clean });
+      setSuccess(`Şifre sıfırlama bağlantısı ${maskedEmail} adresine gönderildi! İstenmeyen (spam) kutunuzu kontrol etmeyi unutmayın.`);
     } catch (err) {
-      setError('Şifre sıfırlama gönderilemedi. Tekrar deneyin.');
+      setError(authErrorMessage(err));
     }
     setLoading(false);
   };

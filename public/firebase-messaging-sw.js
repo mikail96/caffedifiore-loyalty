@@ -12,7 +12,19 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+    caches.keys().then(async (keys) => {
+      // Tek seferlik: sunucu girişine geçişte eski sürümde açık kalan ekranları yenile
+      if (!keys.includes('cdf-marker-auth2')) {
+        await caches.open('cdf-marker-auth2');
+        if (keys.some((k) => k.startsWith('cdf-loyalty-') && k !== CACHE_NAME)) {
+          await self.clients.claim();
+          const list = await self.clients.matchAll({ type: 'window' });
+          // await edilmez: sayfa yüklemesi bu aktivasyonun bitmesini bekler
+          list.forEach((c) => { c.navigate(c.url).catch(() => c.postMessage({ type: 'SW_UPDATED' })); });
+        }
+      }
+      return keys;
+    }).then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && !k.startsWith('cdf-marker-')).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       .then(() => self.clients.matchAll().then(clients => clients.forEach(c => c.postMessage({ type: 'SW_READY' }))))
   );

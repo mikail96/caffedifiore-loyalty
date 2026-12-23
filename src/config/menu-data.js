@@ -135,7 +135,7 @@ export const MENU_DATA = [
       { name: 'Lemonade', price14oz: 180, price16oz: 200, sizeLabel14: 'Sade', sizeLabel16: 'Aromalı' },
       { name: 'Chai Cola', price16oz: 240 },
       { name: 'Red Mint', price16oz: 240 },
-      { name: 'Ice Matcha Latte', price16oz: 250 },
+      { name: 'Ice Matcha Latte', price16oz: 250, stampEligible: true },
     ],
   },
   {
