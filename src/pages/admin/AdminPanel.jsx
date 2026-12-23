@@ -43,6 +43,9 @@ export default function AdminPanel() {
   const [editForm, setEditForm] = useState({});
   const [newStaff, setNewStaff] = useState({ name: '', username: '', pin: '', role: 'Barista', branch: '' });
   const [newCamp, setNewCamp] = useState({ title: '', desc: '', target: 'all' });
+  const [editingBranch, setEditingBranch] = useState(null);
+  const [branchForm, setBranchForm] = useState({ name: '', shortName: '' });
+  const [branchDelete, setBranchDelete] = useState(null);
   const [newBranch, setNewBranch] = useState({ name: '', shortName: '' });
   const [newMenu, setNewMenu] = useState({ name: '', category: '', price14oz: '', price16oz: '', price: '', type: 'hot', categoryIcon: '', priceType: 'dual', sizeLabel: '', isGoat: false, sizeLabel14: '', sizeLabel16: '' });
   const [editingMenuItem, setEditingMenuItem] = useState(null);
@@ -592,7 +595,8 @@ export default function AdminPanel() {
           <Inp label="Kısa Ad" value={newBranch.shortName} onChange={v => setNewBranch(p => ({ ...p, shortName: v }))} placeholder="Yeni AVM" />
           <Bt onClick={async () => {
             if (!newBranch.name || !newBranch.shortName) { msg('Ad ve kısa ad girin!'); return; }
-            const brId = newBranch.shortName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+            const brId = newBranch.shortName.toLocaleLowerCase('tr').replace(/[ıİ]/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') || 'sube';
+            if (branches[brId]) { msg('Bu kısa adla bir şube zaten var', 'error'); return; }
             await setDoc(doc(db, 'branches', brId), { name: newBranch.name, shortName: newBranch.shortName, lat: null, lng: null });
             setBranches(p => ({ ...p, [brId]: { name: newBranch.name, shortName: newBranch.shortName, lat: null, lng: null } }));
             setNewBranch({ name: '', shortName: '' });
@@ -604,14 +608,34 @@ export default function AdminPanel() {
           const br = branches[bid];
           const brStaff = staffList.filter(s => s.branch === bid);
           const hasCoords = br.lat && br.lng;
+          const linked = staffList.filter(s => s.branch === bid || (s.branches || []).includes(bid));
+          if (editingBranch === bid) return <C key={bid} style={{ marginBottom: 10 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: COLORS.blue, marginBottom: 12 }}>Şube Adını Düzenle</div>
+            <Inp label="Şube Adı" value={branchForm.name} onChange={v => setBranchForm(p => ({ ...p, name: v }))} placeholder="CaffeDiFiore Yeni AVM" />
+            <Inp label="Kısa Ad (personel ekranı ve listelerde görünür)" value={branchForm.shortName} onChange={v => setBranchForm(p => ({ ...p, shortName: v }))} placeholder="Yeni AVM" />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ flex: 1 }}><Bt onClick={async () => {
+                const upd = { name: branchForm.name.trim(), shortName: branchForm.shortName.trim() };
+                if (!upd.name || !upd.shortName) { msg('Ad ve kısa ad girin!', 'error'); return; }
+                try {
+                  await updateDoc(doc(db, 'branches', bid), upd);
+                  setBranches(p => ({ ...p, [bid]: { ...p[bid], ...upd } }));
+                  setEditingBranch(null); msg('Şube adı güncellendi!');
+                } catch (e) { msg('Şube adı kaydedilemedi', 'error'); }
+              }} color={COLORS.green} sm>Kaydet</Bt></div>
+              <div style={{ flex: 1 }}><Bt onClick={() => setEditingBranch(null)} color={COLORS.gray} sm>İptal</Bt></div>
+            </div>
+          </C>;
           return <C key={bid} style={{ marginBottom: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div><div style={{ fontSize: 15, fontWeight: 700, color: COLORS.fioreBeyaz }}>{br.name || br.shortName}</div>
+                {br.shortName && <div style={{ fontSize: 11, color: COLORS.fioreOrange, fontWeight: 600, marginTop: 2 }}>{br.shortName}</div>}
                 <div style={{ fontSize: 11, color: COLORS.grayDark, marginTop: 3 }}>{brStaff.length} personel: {brStaff.map(s => s.name).join(', ') || '-'}</div></div>
               <B text={hasCoords ? 'GPS aktif' : 'GPS yok'} color={hasCoords ? COLORS.green : COLORS.red} />
             </div>
             {hasCoords && <div style={{ fontSize: 10, color: COLORS.gray, marginTop: 4 }}>{br.lat.toFixed(6)}, {br.lng.toFixed(6)}</div>}
-            <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+            <div style={{ marginTop: 10 }}><Bt onClick={() => { setEditingBranch(bid); setBranchForm({ name: br.name || '', shortName: br.shortName || '' }); }} color={COLORS.fioreOrange} sm>Adı Düzenle</Bt></div>
+            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
               <div style={{ flex: 1 }}><Bt onClick={() => {
                 navigator.geolocation.getCurrentPosition(
                   async (pos) => {
@@ -624,11 +648,14 @@ export default function AdminPanel() {
                 );
               }} color={COLORS.blue} sm>Konum {hasCoords ? 'Güncelle' : 'Kaydet'}</Bt></div>
               <div style={{ flex: 1 }}><Bt onClick={async () => {
-                
-                await deleteDoc(doc(db, 'branches', bid));
-                setBranches(p => { const n = { ...p }; delete n[bid]; return n; });
-                msg('Şube silindi');
-              }} color={COLORS.red} sm>Sil</Bt></div>
+                if (linked.length > 0) { msg('Önce bu şubedeki personeli başka şubeye alın', 'error'); return; }
+                if (branchDelete !== bid) { setBranchDelete(bid); setTimeout(() => setBranchDelete(null), 4000); return; }
+                try {
+                  await deleteDoc(doc(db, 'branches', bid));
+                  setBranches(p => { const n = { ...p }; delete n[bid]; return n; });
+                  msg('Şube silindi');
+                } catch (e) { msg('Şube silinemedi', 'error'); }
+              }} color={COLORS.red} sm>{branchDelete === bid ? 'Emin misin? Tekrar bas' : 'Sil'}</Bt></div>
             </div>
           </C>;
         })}

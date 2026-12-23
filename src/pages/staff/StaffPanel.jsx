@@ -34,7 +34,7 @@ export default function StaffPanel() {
   const scannerRef = useRef(null);
   // Aktif şube: çok şubeli personelde konuma göre en yakın yetkili şube seçilir
   const [activeBranch, setActiveBranch] = useState(userData?.branch);
-  const [activeBranchName, setActiveBranchName] = useState(userData?.branch === 'gokkusagi' ? 'Gökkuşağı AVM' : userData?.branch === 'maginn' ? 'MagInn' : 'Forum Kampüs AVM');
+  const [activeBranchName, setActiveBranchName] = useState('');
   const branchName = activeBranchName;
   const msg = (m, t = 'success') => { setToast(m); setTt(t); setTimeout(() => setToast(null), 2500); };
 
