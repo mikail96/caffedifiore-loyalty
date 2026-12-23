@@ -91,7 +91,7 @@ export default function CustomerHome() {
         {isGoat && (userData.goatMonthlyUsed
           ? <p style={{ fontSize: 15, lineHeight: 1.4, color: T.muted, padding: '0 4px' }}>Bu ayın ücretsiz GOAT kahvesini kullandın, gelecek ay yenilenir.</p>
           : <Strip title="Bu ayın kahvesi hazır" text="Dilediğin bir kahve, kasada iste" color={T.gold} icon="gift" />)}
-        {campaigns.map(c => <Strip key={c.id} title={c.title} text={c.description} color={T.orange} icon="horn" />)}
+        {campaigns.filter(c => !c.target || c.target === 'all' || c.target === level).map(c => <Strip key={c.id} title={c.title} text={c.description} color={T.orange} icon="horn" />)}
       </div>
     </div>
   );

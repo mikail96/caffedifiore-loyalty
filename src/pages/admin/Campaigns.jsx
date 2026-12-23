@@ -35,7 +35,7 @@ export default function Campaigns({ campaigns, setCampaigns, msg }) {
             <div style={{ minWidth: 0 }}><div style={{ fontSize: 17, fontWeight: 700 }}>{c.title}</div>{c.description && <div style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.35 }}>{c.description}</div>}</div>
           </section>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14 }}>
-            <Small>Bildirim: {target(c.target)}</Small>
+            <Small>Kime: {target(c.target)}</Small>
             <TextButton onClick={() => run(async () => { await updateDoc(doc(db, 'campaigns', c.id), { active: false }); setCampaigns(p => p.map(x => x.id === c.id ? { ...x, active: false } : x)); msg('Yayından kaldırıldı'); })}>Yayından kaldır</TextButton>
           </div>
         </div>
@@ -44,7 +44,7 @@ export default function Campaigns({ campaigns, setCampaigns, msg }) {
         <H2>Yeni kampanya</H2>
         <Field label="Başlık" placeholder="Hafta sonu %20 indirim" value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} />
         <Field label="Açıklama" placeholder="Kampanya detayı" value={form.desc} onChange={e => setForm(p => ({ ...p, desc: e.target.value }))} />
-        <Options label="Bildirim kime gitsin" options={TARGETS} selected={form.target} onPick={t => setForm(p => ({ ...p, target: t }))} hint="Kampanya uygulamada herkese görünür, telefon bildirimi yalnızca seçtiğin gruba gider." />
+        <Options label="Kim görsün" options={TARGETS} selected={form.target} onPick={t => setForm(p => ({ ...p, target: t }))} hint="Kampanyayı ve telefon bildirimini yalnızca seçtiğin grup görür. Personel hepsini görür." />
         <Button onClick={publish} disabled={busy}>{busy ? 'Yayınlanıyor...' : 'Yayınla'}</Button>
       </Panel>
       {past.length > 0 && (

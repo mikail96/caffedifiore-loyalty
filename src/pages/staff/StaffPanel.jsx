@@ -130,6 +130,7 @@ export default function StaffPanel() {
   };
 
   const place = gpsChecking ? 'Konum kontrol ediliyor' : gps ? `${branchName || 'Şube'}, şube alanında` : 'Şube alanında değilsin';
+  const TARGET = { goat: 'Yalnızca GOAT üyelere', mudavim: 'Yalnızca Müdavim üyelere', misafir: 'Yalnızca Misafir üyelere' };
   const LOG = { stamp: ['Damga', T.orangeText], goat: ['GOAT aylık', T.gold], free: ['Ücretsiz', T.green] };
 
   return (
@@ -159,7 +160,7 @@ export default function StaffPanel() {
               <Icon name="horn" size={26} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
                 <Small>Müşteriye hatırlat</Small>
-                {campaigns.map(c => <span key={c.id} style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.3, color: T.text }}>{c.title}{c.description ? `: ${c.description}` : ''}</span>)}
+                {campaigns.map(c => <span key={c.id} style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.3, color: T.text }}>{c.title}{c.description ? `: ${c.description}` : ''}{TARGET[c.target] && <Small style={{ display: 'block', fontWeight: 400 }}>{TARGET[c.target]}</Small>}</span>)}
               </div>
             </section>
           )}
