@@ -67,8 +67,8 @@ export const IconButton = ({ name, label, onClick, color = T.text }) => (
 );
 
 const KINDS = { primary: [T.orange, T.ink], quiet: [T.raised, T.text], danger: ['#8F2A22', '#FFFFFF'], gold: [T.gold, T.ink], green: [T.green, T.ink], dark: [T.ink, T.text] };
-export const Button = ({ children, onClick, kind = 'primary', disabled, style }) => (
-  <button type="button" onClick={onClick} disabled={disabled} style={{ minHeight: 56, width: '100%', boxSizing: 'border-box', border: 0, borderRadius: 16, background: KINDS[kind][0], color: KINDS[kind][1], fontFamily: BODY, fontWeight: 700, fontSize: 18, padding: '0 18px', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, ...style }}>{children}</button>
+export const Button = ({ children, onClick, kind = 'primary', disabled, style, type = 'button' }) => (
+  <button type={type} onClick={onClick} disabled={disabled} style={{ minHeight: 56, width: '100%', boxSizing: 'border-box', border: 0, borderRadius: 16, background: KINDS[kind][0], color: KINDS[kind][1], fontFamily: BODY, fontWeight: 700, fontSize: 18, padding: '0 18px', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, ...style }}>{children}</button>
 );
 export const TextButton = ({ children, onClick, color = T.orangeText, style }) => (
   <button type="button" onClick={onClick} style={{ minHeight: 44, border: 0, background: 'transparent', color, fontFamily: BODY, fontWeight: 600, fontSize: 16, padding: 0, cursor: 'pointer', ...style }}>{children}</button>

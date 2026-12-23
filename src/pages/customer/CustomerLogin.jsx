@@ -8,6 +8,9 @@ import { T, Header, IconButton, Button, TextButton, Field, Icon, Message, Title,
 import { newSession } from '../../services/session.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 
+// 0555..., +90 555... veya 555... hangi biçimde yazılır ya da otomatik dolarsa dolsun 10 haneye indir
+const cleanPhone = (v) => v.replace(/\D/g, '').replace(/^(00)?90(?=5)/, '').replace(/^0+/, '').slice(0, 10);
+
 export default function CustomerLogin() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -119,10 +122,10 @@ export default function CustomerLogin() {
         <Title>{mode === 'login' ? 'Tekrar hoş geldin' : mode === 'register' ? 'Bardağın seni bekliyor' : 'Şifreni yenile'}</Title>
         {mode === 'forgot' && <p style={{ fontSize: 17, lineHeight: 1.4, color: T.soft, marginTop: -8 }}>Telefon numaranı yaz, kayıtlı e-postana yenileme bağlantısı gönderelim.</p>}
 
-        <Field label="Telefon numarası" prefix="+90" type="tel" placeholder="5XX XXX XX XX" autoComplete="tel-national" value={phone} onChange={e => { const v = e.target.value.replace(/\D/g, ''); if (v.length <= 10) setPhone(v); }} maxLength={10} inputMode="numeric" />
+        <Field label="Telefon numarası" prefix="+90" type="tel" placeholder="5XX XXX XX XX" name="username" autoComplete={mode === 'forgot' ? 'tel-national' : 'username'} value={phone} onChange={e => setPhone(cleanPhone(e.target.value))} inputMode="numeric" />
         {mode === 'register' && <Field label="Ad soyad" placeholder="Adın soyadın" autoComplete="name" value={name} onChange={e => setName(e.target.value)} />}
         {mode === 'register' && <Field label="E-posta" type="email" placeholder="ornek@gmail.com" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />}
-        {mode !== 'forgot' && <Field label="Şifre" type={showPass ? 'text' : 'password'} placeholder={mode === 'register' ? 'En az 6 karakter' : 'Şifren'} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)}
+        {mode !== 'forgot' && <Field label="Şifre" name="password" type={showPass ? 'text' : 'password'} placeholder={mode === 'register' ? 'En az 6 karakter' : 'Şifren'} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)}
           suffix={<button type="button" aria-label={showPass ? 'Şifreyi gizle' : 'Şifreyi göster'} onClick={() => setShowPass(!showPass)} style={{ position: 'absolute', right: 5, top: 5, width: 44, height: 44, border: 0, background: 'transparent', color: T.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name={showPass ? 'eyeOff' : 'eye'} size={22} /></button>} />}
         {mode === 'register' && <>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
@@ -136,8 +139,7 @@ export default function CustomerLogin() {
         {error && <Message>{error}</Message>}
         {success && <Message tone="ok">{success}</Message>}
 
-        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-        <Button onClick={submit} disabled={loading}>{loading ? 'Lütfen bekle...' : mode === 'login' ? 'Giriş Yap' : mode === 'register' ? 'Kayıt Ol' : 'Bağlantı Gönder'}</Button>
+        <Button type="submit" disabled={loading}>{loading ? 'Lütfen bekle...' : mode === 'login' ? 'Giriş Yap' : mode === 'register' ? 'Kayıt Ol' : 'Bağlantı Gönder'}</Button>
 
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 7, fontSize: 16, color: T.muted }}>
           {mode === 'login' && <><span>Hesabın yok mu?</span><TextButton onClick={() => go('register')}>Kayıt ol</TextButton></>}

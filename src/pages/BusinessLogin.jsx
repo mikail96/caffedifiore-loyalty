@@ -56,12 +56,12 @@ export default function BusinessLogin() {
   return (
     <div style={{ ...page, display: 'flex', flexDirection: 'column' }}>
       <Header left={<IconButton name="back" label="Ana sayfaya dön" onClick={() => navigate('/')} />} />
-      <form onSubmit={e => { e.preventDefault(); if (!loading) submit(); }} style={{ flex: 1, marginTop: 12, background: T.sheet, borderRadius: '30px 30px 0 0', padding: `28px 24px calc(26px + ${SAFE_BOTTOM})`, display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <form key={tab} onSubmit={e => { e.preventDefault(); if (!loading) submit(); }} style={{ flex: 1, marginTop: 12, background: T.sheet, borderRadius: '30px 30px 0 0', padding: `28px 24px calc(26px + ${SAFE_BOTTOM})`, display: 'flex', flexDirection: 'column', gap: 22 }}>
         <Title>İşletme girişi</Title>
         <Segmented label="Giriş türü" options={[['staff', 'Personel'], ['admin', 'Admin']]} value={tab} onChange={k => { setTab(k); setError(''); }} />
 
         {tab === 'staff' ? <>
-          <Field label="Kullanıcı adı" placeholder="ad.soyad" autoCapitalize="off" autoCorrect="off" autoComplete="username" value={staffUser} onChange={e => setStaffUser(e.target.value)} />
+          <Field label="Kullanıcı adı" name="username" placeholder="ad.soyad" autoCapitalize="off" autoCorrect="off" autoComplete="username" value={staffUser} onChange={e => setStaffUser(e.target.value)} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <label htmlFor="staff-pin" style={{ fontSize: 15, fontWeight: 600, color: T.soft }}>PIN kodu</label>
             <div style={{ position: 'relative', display: 'flex', gap: 10 }}>
@@ -70,18 +70,17 @@ export default function BusinessLogin() {
                   {i < staffPin.length && <span style={{ width: 13, height: 13, borderRadius: 7, background: T.text }} />}
                 </span>
               ))}
-              <input id="staff-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={staffPin} onFocus={() => setPinFocus(true)} onBlur={() => setPinFocus(false)} onChange={e => { if (/^\d{0,4}$/.test(e.target.value)) setStaffPin(e.target.value); }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: 17, border: 0 }} />
+              <input id="staff-pin" name="password" type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} value={staffPin} onFocus={() => setPinFocus(true)} onBlur={() => setPinFocus(false)} onChange={e => { if (/^\d{0,4}$/.test(e.target.value)) setStaffPin(e.target.value); }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.01, fontSize: 17, border: 0 }} />
             </div>
           </div>
         </> : <>
-          <Field label="Kullanıcı adı" placeholder="admin kullanıcı adı" autoCapitalize="off" autoCorrect="off" autoComplete="username" value={adminUser} onChange={e => setAdminUser(e.target.value)} />
-          <Field label="Şifre" type={showPass ? 'text' : 'password'} placeholder="Şifren" autoComplete="current-password" value={adminPass} onChange={e => setAdminPass(e.target.value)}
+          <Field label="Kullanıcı adı" name="username" placeholder="admin kullanıcı adı" autoCapitalize="off" autoCorrect="off" autoComplete="username" value={adminUser} onChange={e => setAdminUser(e.target.value)} />
+          <Field label="Şifre" name="password" type={showPass ? 'text' : 'password'} placeholder="Şifren" autoComplete="current-password" value={adminPass} onChange={e => setAdminPass(e.target.value)}
             suffix={<button type="button" aria-label={showPass ? 'Şifreyi gizle' : 'Şifreyi göster'} onClick={() => setShowPass(!showPass)} style={{ position: 'absolute', right: 5, top: 5, width: 44, height: 44, border: 0, background: 'transparent', color: T.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name={showPass ? 'eyeOff' : 'eye'} size={22} /></button>} />
         </>}
 
         {error && <Message>{error}</Message>}
-        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-        <Button onClick={submit} disabled={loading}>{loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}</Button>
+        <Button type="submit" disabled={loading}>{loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}</Button>
         {tab === 'staff' && <p style={{ marginTop: 'auto', fontSize: 16, lineHeight: 1.4, color: T.muted, textAlign: 'center' }}>PIN kodunu unuttuysan yöneticinden yenisini iste.</p>}
       </form>
     </div>
