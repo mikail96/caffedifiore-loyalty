@@ -25,8 +25,8 @@ function calculateLevel(totalStamps, currentLevel, manualGoat) {
   return 'misafir';
 }
 
-// Geçiş dönemi: true iken eski (kimliksiz) istekler de kabul edilir
-const ALLOW_LEGACY = true;
+// Acil durumda geri dönüş anahtarı: true yapılırsa kimliksiz eski istekler de kabul edilir (normalde false)
+const ALLOW_LEGACY = false;
 const RELOGIN = 'Güvenlik güncellemesi: uygulamayı kapatıp açın ve tekrar giriş yapın';
 
 // İşlemi yapan personel/admin — istemcinin gönderdiği staffId/isAdmin'e değil, oturuma bakılır
