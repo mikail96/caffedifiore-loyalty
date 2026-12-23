@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import { T, HEAD, Button, TextButton, Slogan, page, INSTAGRAM, SAFE_TOP, SAFE_BOTTOM, VH } from '../ui/fiore.jsx';
 
 // Kısa ekranda bardak küçülür, logoya ve başlığa binmez
@@ -6,6 +7,9 @@ const CUP = `max(150px, min(100vw, 480px, (${VH} - 470px) * 1.04))`;
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { role, sessionKicked } = useAuth();
+  // Hesabı açık müşteri şifre sormadan bardağına gider
+  if (role === 'customer' || sessionKicked) return <Navigate to="/musteri" replace />;
   return (
     <div style={{ ...page, minHeight: VH, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <img src="/cup/hero.webp" alt="" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', top: `calc(165px + ${SAFE_TOP} - ${CUP} * 0.354)`, width: CUP, display: 'block' }} />

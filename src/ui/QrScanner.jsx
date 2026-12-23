@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { db } from '../config/firebase.js';
 import { collection, getDocs, query, where } from 'firebase/firestore';
+import { warmUp } from '../services/authService.js';
 import { T, HEAD, BODY, Icon, Button, Message } from './fiore.jsx';
 
 // Okutulan QR'dan müşteriyi bulur. Biçim: CDF:telefon:zaman:imza
@@ -24,6 +25,7 @@ export default function QrScanner({ onCustomer, onError, disabledText, minHeight
 
   const start = async () => {
     setError(''); setScanning(true);
+    warmUp('addStamp'); // müşteri bulunana kadar sunucu hazır olsun
     let handled = false;
     try {
       const scanner = new Html5Qrcode('qr-reader');
@@ -37,7 +39,7 @@ export default function QrScanner({ onCustomer, onError, disabledText, minHeight
           await scanner.stop().catch(() => {});
           scannerRef.current = null;
           setScanning(false); setFinding(true);
-          try { const c = await findCustomer(text); if (alive.current) onCustomer(c); }
+          try { const c = await findCustomer(text); if ((c.currentCard || 0) >= 7) warmUp('redeemFree'); if (alive.current) onCustomer(c); }
           catch (e) { onError(e.code ? 'Müşteri bilgisi alınamadı. İnterneti kontrol edip tekrar okut.' : e.message); }
           if (alive.current) setFinding(false);
         },

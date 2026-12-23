@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { auth, db } from '../../config/firebase.js';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
-import { customerLogin, customerPasswordReset, registerCustomer, authErrorMessage } from '../../services/authService.js';
+import { customerLogin, customerPasswordReset, registerCustomer, authErrorMessage, warmUp } from '../../services/authService.js';
 import { T, Header, IconButton, Button, TextButton, Field, Icon, Message, Title, page, SAFE_BOTTOM } from '../../ui/fiore.jsx';
+import { newSession } from '../../services/session.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 
 export default function CustomerLogin() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { refreshUser } = useAuth();
+  const { refreshUser, enterCustomer } = useAuth();
+  useEffect(() => { warmUp('customerLogin'); }, []);
   const [mode, setMode] = useState(location.state?.mode || 'login'); // login | register | forgot
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -26,6 +28,10 @@ export default function CustomerLogin() {
   // Giriş yap
   const [loginAttempts, setLoginAttempts] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
+
+  // Tek cihaz kuralı: kimlik önce telefona, sonra sunucuya yazılır. Sıra önemli, tersinde uygulama kendini başka cihaz sanıyor.
+  // Yazma beklenmez, giriş hızlansın.
+  const startSession = () => { const sessionId = newSession(); updateDoc(doc(db, 'customers', auth.currentUser.uid), { sessionId }).catch(() => {}); };
 
   const handleLogin = async () => {
     // Kilit kontrolü
@@ -44,13 +50,12 @@ export default function CustomerLogin() {
     const timeout = setTimeout(() => { if (!finished) setError('Bağlantı yavaş, lütfen bekleyin...'); }, 30000);
 
     try {
-      const { email: customerEmail } = await customerLogin({ phone: clean, password });
+      const { email: customerEmail, uid, customer } = await customerLogin({ phone: clean, password });
       await signInWithEmailAndPassword(auth, customerEmail, password);
       setLoginAttempts(0);
-      const sid = Date.now().toString(36) + Math.random().toString(36).slice(2);
-      try { await updateDoc(doc(db, 'customers', auth.currentUser.uid), { sessionId: sid }); } catch(e) {}
-      sessionStorage.setItem('cdf_session', sid);
-      await refreshUser();
+      startSession();
+      if (customer && uid === auth.currentUser.uid) enterCustomer(uid, customer);
+      else await refreshUser();
       finished = true; clearTimeout(timeout);
       navigate('/musteri');
     } catch (err) {
@@ -79,9 +84,7 @@ export default function CustomerLogin() {
       const mail = email.trim().toLowerCase();
       await registerCustomer({ phone: clean, name: name.trim(), email: mail, password, birthDate: birth || '', referralCode: refInput.trim() });
       await signInWithEmailAndPassword(auth, mail, password);
-      const sid = Date.now().toString(36) + Math.random().toString(36).slice(2);
-      try { await updateDoc(doc(db, 'customers', auth.currentUser.uid), { sessionId: sid }); } catch(e) {}
-      sessionStorage.setItem('cdf_session', sid);
+      startSession();
 
       await refreshUser();
       navigate('/musteri');

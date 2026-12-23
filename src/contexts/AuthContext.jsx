@@ -3,23 +3,28 @@ import { auth, db } from '../config/firebase.js';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { ADMIN_EMAIL, STAFF_PREFIX } from '../services/authService.js';
+import { getSession, loadCard, saveCard, clearSession } from '../services/session.js';
+
+const saved = loadCard(); // bu telefonda açık kalan müşteri hesabı
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [userData, setUserData] = useState(null);
-  const [role, setRole] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [userData, setUserData] = useState(saved?.data || null);
+  const [role, setRole] = useState(saved ? 'customer' : null);
+  const [loading, setLoading] = useState(!saved);
   const [sessionKicked, setSessionKicked] = useState(false);
   const snapshotUnsub = useRef(null);
-  const loginGrace = useRef(false); // Login sonrası koruma
 
   const loadCustomerData = async (uid) => {
     const snap = await getDoc(doc(db, 'customers', uid));
-    if (snap.exists()) { setUserData(snap.data()); setRole('customer'); return true; }
+    if (snap.exists()) { setUserData(snap.data()); setRole('customer'); saveCard(uid, snap.data()); return true; }
     return false;
   };
+
+  // Girişte sunucudan gelen kartla ekranı hemen aç; güncel hali dinleyiciden gelir
+  const enterCustomer = (uid, data) => { saveCard(uid, data); setUserData(data); setRole('customer'); setSessionKicked(false); };
 
   const loadAdmin = async () => {
     let data = {};
@@ -48,6 +53,9 @@ export function AuthProvider({ children }) {
 
       if (firebaseUser) {
         setUser(firebaseUser);
+        const isCustomer = firebaseUser.email !== ADMIN_EMAIL && !firebaseUser.uid.startsWith(STAFF_PREFIX);
+        if (!isCustomer) clearSession();
+        else if (saved && saved.uid !== firebaseUser.uid && loadCard()?.uid !== firebaseUser.uid) { setUserData(null); setRole(null); }
         if (firebaseUser.email === ADMIN_EMAIL) { await loadAdmin(); setLoading(false); return; }
         if (firebaseUser.uid.startsWith(STAFF_PREFIX)) { await loadStaff(firebaseUser.uid); setLoading(false); return; }
 
@@ -55,28 +63,25 @@ export function AuthProvider({ children }) {
         await loadCustomerData(firebaseUser.uid).catch(() => {});
         if (auth.currentUser?.uid !== firebaseUser.uid) return; // bu arada başka hesapla giriş yapıldı
 
-        // Login sonrası 3sn koruma — sessionId yazılmasını bekle
-        loginGrace.current = true;
-        setTimeout(() => { loginGrace.current = false; }, 3000);
-
         // Gerçek zamanlı oturum dinleyici
         snapshotUnsub.current = onSnapshot(doc(db, 'customers', firebaseUser.uid), (snap) => {
           if (!snap.exists()) return;
           const data = snap.data();
           setUserData(data);
+          saveCard(firebaseUser.uid, data);
 
-          // Koruma süresi içindeyse kontrol etme
-          if (loginGrace.current) return;
-
-          const local = sessionStorage.getItem('cdf_session');
+          // Başka cihazdan girildiyse bu cihazı kapat. Kendi girişimizde kimlik önce bu telefona yazıldığı için eşleşir.
+          const local = getSession();
           if (local && data.sessionId && local !== data.sessionId) {
             console.log('Session kicked:', local, '!=', data.sessionId);
             setSessionKicked(true);
+            clearSession();
             if (snapshotUnsub.current) { snapshotUnsub.current(); snapshotUnsub.current = null; }
             signOut(auth).catch(() => {});
           }
         });
       } else {
+        clearSession();
         setUser(null);
         setUserData(null);
         setRole(null);
@@ -101,12 +106,12 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     if (snapshotUnsub.current) { snapshotUnsub.current(); snapshotUnsub.current = null; }
     try { await signOut(auth); } catch (e) {}
-    sessionStorage.removeItem('cdf_session');
+    clearSession();
     setUser(null); setUserData(null); setRole(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, userData, role, loading, logout, refreshUser, setUserData, sessionKicked, setSessionKicked }}>
+    <AuthContext.Provider value={{ user, userData, role, loading, logout, refreshUser, enterCustomer, setUserData, sessionKicked, setSessionKicked }}>
       {children}
     </AuthContext.Provider>
   );

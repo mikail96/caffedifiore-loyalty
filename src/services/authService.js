@@ -4,6 +4,9 @@ import app from '../config/firebase.js';
 const functions = getFunctions(app, 'europe-west1');
 const call = (name) => { const fn = httpsCallable(functions, name); return async (data) => (await fn(data)).data; };
 
+// Uyuyan sunucuyu önceden uyandır; sonucu beklenmez
+export const warmUp = (...names) => names.forEach(n => { call(n)({ warm: true }).catch(() => {}); });
+
 export const ADMIN_EMAIL = 'mikail.cdf@caffedifiore-loyalty.firebaseapp.com';
 export const STAFF_PREFIX = 'staff_';
 

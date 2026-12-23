@@ -98,7 +98,11 @@ async function findCustomersByPhone(db, phone) {
   return snap.docs;
 }
 
-/** Müşteri girişi: şifre doğruysa hesabın e-postası döner (yanlışsa hiçbir bilgi verilmez) */
+// Girişten hemen sonra ekranın beklemeden açılması için müşterinin kendi kartı (tarih alanları hariç)
+const PROFILE = ["name", "phone", "email", "level", "currentCard", "totalStamps", "goatMonthlyUsed", "qrSecret", "referralCode", "referralCount", "referralBonusCount", "birthDate"];
+const publicProfile = (c) => Object.fromEntries(PROFILE.filter((k) => c[k] !== undefined).map((k) => [k, c[k]]));
+
+/** Müşteri girişi: şifre doğruysa hesabın e-postası ve kendi kartı döner (yanlışsa hiçbir bilgi verilmez) */
 async function customerLogin(request) {
   const password = typeof request.data?.password === "string" ? request.data.password : "";
   const docs = await findCustomersByPhone(getFirestore(), request.data?.phone);
@@ -106,7 +110,7 @@ async function customerLogin(request) {
   let code = "";
   for (const d of docs) {
     const r = await identityToolkit("signInWithPassword", { email: d.data().email, password, returnSecureToken: false });
-    if (r.ok) return { email: d.data().email };
+    if (r.ok) return { email: d.data().email, uid: d.id, customer: publicProfile(d.data()) };
     code = r.code;
   }
   if (code === "TOO_MANY_ATTEMPTS_TRY_LATER") throw new HttpsError("resource-exhausted", "Çok fazla deneme. Biraz bekleyin.");

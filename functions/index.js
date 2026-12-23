@@ -39,8 +39,16 @@ function operator(request) {
 }
 
 const REGION = { region: "europe-west1" };
-exports.staffLogin = onCall(REGION, identity.staffLogin);
-exports.customerLogin = onCall(REGION, identity.customerLogin);
+
+// Uygulama, kullanıcı daha form doldururken boş bir istek atıp uyuyan sunucuyu uyandırır (ilk istek ~2 sn sürüyor)
+let warmed = false;
+const warmable = (handler) => async (request) => {
+  if (request.data?.warm !== true) return handler(request);
+  if (!warmed) { warmed = true; await db.collection('private').doc('auth').get().catch(() => {}); }
+  return { warm: true };
+};
+exports.staffLogin = onCall(REGION, warmable(identity.staffLogin));
+exports.customerLogin = onCall(REGION, warmable(identity.customerLogin));
 exports.customerPasswordReset = onCall(REGION, identity.customerPasswordReset);
 exports.registerCustomer = onCall(REGION, identity.registerCustomer);
 
@@ -69,7 +77,7 @@ function resolveBranch(staff, requested) {
 // Damga kazandırmayan ürün grupları (src/config/constants.js STAMP_CATEGORIES ile aynı)
 const NO_STAMP = ['tea', 'packaged', 'dessert', 'extra'];
 
-exports.addStamp = onCall({ region: "europe-west1" }, async (request) => {
+exports.addStamp = onCall(REGION, warmable(async (request) => {
   const { customerId, branchId, productCategory } = request.data;
   const { staffId, isAdmin } = operator(request);
   if (!customerId || !staffId) throw new HttpsError('invalid-argument', 'customerId ve staffId gerekli');
@@ -150,12 +158,12 @@ exports.addStamp = onCall({ region: "europe-west1" }, async (request) => {
   }
 
   return { success: true, currentCard: nc, totalStamps: nt, level: nl };
-});
+}));
 
 /**
  * Sadakat Ücretsiz Kullan (Callable)
  */
-exports.redeemFree = onCall({ region: "europe-west1" }, async (request) => {
+exports.redeemFree = onCall(REGION, warmable(async (request) => {
   const { customerId, branchId } = request.data;
   const { staffId, isAdmin } = operator(request);
   if (!customerId || !staffId) throw new HttpsError('invalid-argument', 'customerId ve staffId gerekli');
@@ -195,12 +203,12 @@ exports.redeemFree = onCall({ region: "europe-west1" }, async (request) => {
   }
 
   return { success: true, currentCard: 0 };
-});
+}));
 
 /**
  * GOAT Aylık Ücretsiz Kullan (Callable)
  */
-exports.redeemGoatMonthly = onCall({ region: "europe-west1" }, async (request) => {
+exports.redeemGoatMonthly = onCall(REGION, warmable(async (request) => {
   const { customerId, branchId } = request.data;
   const { staffId, isAdmin } = operator(request);
   if (!customerId || !staffId) throw new HttpsError('invalid-argument', 'customerId ve staffId gerekli');
@@ -240,7 +248,7 @@ exports.redeemGoatMonthly = onCall({ region: "europe-west1" }, async (request) =
   }
 
   return { success: true };
-});
+}));
 
 /**
  * Admin Damga Düzenleme (+/-) (Callable)

@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../config/firebase.js';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { T, Header, IconButton, Button, Field, Icon, Message, Title, page, SAFE_BOTTOM } from '../ui/fiore.jsx';
 import { Segmented } from '../ui/panel.jsx';
-import { staffLogin, authErrorMessage, ADMIN_EMAIL } from '../services/authService.js';
+import { staffLogin, warmUp, authErrorMessage, ADMIN_EMAIL } from '../services/authService.js';
 
 export default function BusinessLogin() {
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
+  useEffect(() => { warmUp('staffLogin'); }, []);
   const [tab, setTab] = useState('staff');
   const [staffUser, setStaffUser] = useState('');
   const [staffPin, setStaffPin] = useState('');
