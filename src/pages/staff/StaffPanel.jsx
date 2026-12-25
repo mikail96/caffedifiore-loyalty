@@ -112,8 +112,8 @@ export default function StaffPanel() {
   const doFree = async () => {
     if (!sel || (sel.currentCard || 0) < 7) return false;
     try {
-      await redeemFree({ customerId: sel.id, staffId: userData.id, branchId: activeBranch });
-      setSel({ ...sel, currentCard: 0 }); setTFree(p => p + 1);
+      const result = await redeemFree({ customerId: sel.id, staffId: userData.id, branchId: activeBranch });
+      setSel({ ...sel, currentCard: result.currentCard, bonusWaiting: Math.max(0, (sel.bonusWaiting || 0) - result.currentCard) }); setTFree(p => p + 1);
       setLogs(p => [{ cn: sel.name, type: 'free', time: now() }, ...p]);
       return true;
     } catch (e) { msg(e?.message || 'İşlem yapılamadı, tekrar dene', 'error'); return false; }

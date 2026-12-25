@@ -99,7 +99,7 @@ async function findCustomersByPhone(db, phone) {
 }
 
 // Girişten hemen sonra ekranın beklemeden açılması için müşterinin kendi kartı (tarih alanları hariç)
-const PROFILE = ["name", "phone", "email", "level", "currentCard", "totalStamps", "goatMonthlyUsed", "qrSecret", "referralCode", "referralCount", "referralBonusCount", "birthDate"];
+const PROFILE = ["name", "phone", "email", "level", "currentCard", "totalStamps", "goatMonthlyUsed", "qrSecret", "referralCode", "referralCount", "referralBonusCount", "bonusWaiting", "birthDate"];
 const publicProfile = (c) => Object.fromEntries(PROFILE.filter((k) => c[k] !== undefined).map((k) => [k, c[k]]));
 
 /** Müşteri girişi: şifre doğruysa hesabın e-postası ve kendi kartı döner (yanlışsa hiçbir bilgi verilmez) */

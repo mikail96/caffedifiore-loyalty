@@ -78,11 +78,13 @@ async function rewardReferrer(referrerId) {
     await db.runTransaction(async (t) => {
       const rd = (await t.get(ref)).data();
       if (!rd) return;
-      const card = Math.min((rd.currentCard || 0) + 1, 7), total = (rd.totalStamps || 0) + 1;
-      t.update(ref, { currentCard: card, totalStamps: total, level: calculateLevel(total, rd.level, rd.manualGoat), referralBonusCount: FieldValue.increment(1) });
+      // Bardak doluysa damga bekler, ücretsiz kahve verilince yeni bardağa eklenir (redeemFree)
+      const waiting = (rd.currentCard || 0) >= 7;
+      const card = waiting ? 7 : (rd.currentCard || 0) + 1, total = (rd.totalStamps || 0) + 1;
+      t.update(ref, { currentCard: card, ...(waiting && { bonusWaiting: FieldValue.increment(1) }), totalStamps: total, level: calculateLevel(total, rd.level, rd.manualGoat), referralBonusCount: FieldValue.increment(1) });
       t.create(db.collection('stampLogs').doc(), {
         customerId: referrerId, customerName: rd.name, staffId: 'system', staffName: 'Referans Bonus', branchId: '',
-        type: 'referral_bonus', cardBefore: rd.currentCard || 0, cardAfter: card, timestamp: FieldValue.serverTimestamp(),
+        type: 'referral_bonus', cardBefore: rd.currentCard || 0, cardAfter: card, waiting, timestamp: FieldValue.serverTimestamp(),
       });
     });
   } catch (e) { console.error('Referans bonus hatası:', e); }
@@ -185,14 +187,18 @@ exports.redeemFree = onCall(REGION, warmable(async (request) => {
     staffName = staffSnap.data()?.name || staffId;
   }
 
+  let nc = 0;
   await db.runTransaction(async (t) => {
     // Aynı kart iki kez bozdurulamasın
     const fresh = (await t.get(custRef)).data();
     if (!fresh || (fresh.currentCard || 0) < 7) throw new HttpsError('failed-precondition', 'Kart dolmamış');
-    t.update(custRef, { currentCard: 0 });
+    // Bardak doluyken kazanılan davet damgaları yeni bardağa geçer (toplam damgaya zaten kazanıldığında işlendi)
+    const waiting = fresh.bonusWaiting || 0;
+    nc = Math.min(waiting, 7);
+    t.update(custRef, { currentCard: nc, ...(waiting && { bonusWaiting: waiting - nc }) });
     t.create(db.collection('stampLogs').doc(), {
       customerId, customerName: cust.name, staffId, staffName,
-      branchId: branchId || '', type: 'free_redeemed', timestamp: FieldValue.serverTimestamp(),
+      branchId: branchId || '', type: 'free_redeemed', cardAfter: nc, bonusAdded: nc, timestamp: FieldValue.serverTimestamp(),
     });
   });
 
@@ -203,7 +209,7 @@ exports.redeemFree = onCall(REGION, warmable(async (request) => {
     } catch (e) { console.error('Staff sayaç hatası:', e.message); }
   }
 
-  return { success: true, currentCard: 0 };
+  return { success: true, currentCard: nc };
 }));
 
 /**
@@ -392,9 +398,9 @@ exports.sendStampNotification = onDocumentCreated(
     // Sadece damga, ücretsiz ve GOAT işlemlerinde bildirim
     const messages = {
       stamp: `Yeni damga eklendi! Kart: ${log.cardAfter || '?'}/7`,
-      free_redeemed: 'Ücretsiz kahven kullanıldı! Kart sıfırlandı.',
+      free_redeemed: log.bonusAdded ? `Ücretsiz kahven kullanıldı! Bekleyen ${log.bonusAdded} davet damgan yeni bardağına eklendi.` : 'Ücretsiz kahven kullanıldı! Kart sıfırlandı.',
       goat_monthly: 'GOAT aylık ücretsiz kahven kullanıldı!',
-      referral_bonus: 'Referans bonusu! Arkadaşın ilk kahvesini aldı, +1 damga kazandın.',
+      referral_bonus: log.waiting ? 'Arkadaşın ilk kahvesini aldı, +1 damga kazandın! Bardağın dolu, ücretsiz kahvenden sonra yeni bardağına eklenecek.' : 'Referans bonusu! Arkadaşın ilk kahvesini aldı, +1 damga kazandın.',
     };
 
     const body = messages[log.type];

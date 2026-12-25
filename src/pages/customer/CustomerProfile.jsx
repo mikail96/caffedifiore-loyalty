@@ -48,6 +48,7 @@ function History({ user }) {
               <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
                 <span style={{ fontSize: 17, fontWeight: 600, color: free ? T.green : goat ? T.gold : T.text }}>{label}</span>
                 <span style={{ fontSize: 15, color: T.muted }}>{[when, branches[h.branchId]].filter(Boolean).join(', ')}</span>
+                {(h.waiting || h.bonusAdded > 0) && <span style={{ fontSize: 15, color: T.soft }}>{h.waiting ? 'Bardak doluydu, yeni bardağa eklenir' : `${h.bonusAdded} davet damgası yeni bardağa eklendi`}</span>}
               </span>
               {free || goat ? <Icon name="gift" color={free ? T.green : T.gold} /> : h.cardAfter !== undefined && <span style={{ whiteSpace: 'nowrap' }}><Num size={26}>{h.cardAfter}</Num><Num size={17} color={T.muted}>/7</Num></span>}
             </li>

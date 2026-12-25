@@ -31,7 +31,7 @@ function Detail({ c, customers, setCustomers, setStampLogs, msg, onBack }) {
   const step = (label, sign, delta, off) => (
     <button type="button" aria-label={label} disabled={off || busy} onClick={() => adjust(delta)} style={{ width: 48, height: 48, border: 0, borderRadius: 14, background: delta > 0 ? T.orange : T.raised, color: delta > 0 ? T.ink : T.text, fontFamily: BODY, fontWeight: 700, fontSize: 26, lineHeight: 1, opacity: off ? 0.4 : 1, cursor: 'pointer' }}>{sign}</button>
   );
-  const info = [['Telefon', c.phone || '—'], ['E-posta', c.email || '—'], ['Davet kodu', c.referralCode || '—'], ['Davet eden', c.referredBy ? customers.find(x => x.id === c.referredBy)?.name || 'Silinmiş üye' : 'Yok'], ['Toplam damga', c.totalStamps || 0], ['Kayıt', c.createdAt?.seconds ? new Date(c.createdAt.seconds * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—']];
+  const info = [['Telefon', c.phone || '—'], ['E-posta', c.email || '—'], ['Davet kodu', c.referralCode || '—'], ['Davet eden', c.referredBy ? customers.find(x => x.id === c.referredBy)?.name || 'Silinmiş üye' : 'Yok'], ['Toplam damga', c.totalStamps || 0], ...(c.bonusWaiting > 0 ? [['Bekleyen davet damgası', c.bonusWaiting]] : []), ['Kayıt', c.createdAt?.seconds ? new Date(c.createdAt.seconds * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—']];
 
   const invited = customers.filter(x => x.referredBy === c.id);
 
@@ -57,7 +57,7 @@ function Detail({ c, customers, setCustomers, setStampLogs, msg, onBack }) {
           {invited.map((x, i) => <div key={x.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '12px 0', borderTop: i ? `1px solid ${T.line}` : 0, fontSize: 16 }}><span style={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{x.name}</span><span style={{ flex: 'none', color: (x.totalStamps || 0) > 0 ? T.green : T.muted }}>{(x.totalStamps || 0) > 0 ? 'İlk kahvesini aldı' : 'Henüz kahve almadı'}</span></div>)}
         </section>
       )}
-      {card >= 7 && <Button kind="green" disabled={busy} onClick={() => run(async () => { await redeemFree({ customerId: c.id, staffId: 'admin', branchId: 'admin', isAdmin: true }); patch({ currentCard: 0 }); msg('Ücretsiz kahve verildi, bardak sıfırlandı'); })}>Ücretsiz kahvesini ver, bardağı sıfırla</Button>}
+      {card >= 7 && <Button kind="green" disabled={busy} onClick={() => run(async () => { const r = await redeemFree({ customerId: c.id, staffId: 'admin', branchId: 'admin', isAdmin: true }); patch({ currentCard: r.currentCard, bonusWaiting: Math.max(0, (c.bonusWaiting || 0) - r.currentCard) }); msg(r.currentCard ? `Ücretsiz kahve verildi, bekleyen ${r.currentCard} davet damgası eklendi` : 'Ücretsiz kahve verildi, bardak sıfırlandı'); })}>Ücretsiz kahvesini ver, bardağı sıfırla</Button>}
       {!goat ? (
         <Button kind="gold" disabled={busy} onClick={() => run(async () => { const upd = { level: 'goat', goatMonthlyUsed: false, manualGoat: true }; await updateDoc(doc(db, 'customers', c.id), upd); patch(upd); msg(`${c.name} artık GOAT`); })}>GOAT yap</Button>
       ) : (

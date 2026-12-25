@@ -17,12 +17,12 @@ export default function CustomerAction({ customer, onStamp, onFree, onGoat, onNe
   const goat = customer.level === 'goat';
   const full = card >= 7;
 
-  const run = async (fn, text, from) => {
+  const run = async (fn, text, from, free) => {
     if (busy || blocked) return;
     setBusy(true);
     const ok = await fn();
     setBusy(false);
-    if (ok) { setDone({ text, from }); setStep(null); setCat(null); window.scrollTo(0, 0); }
+    if (ok) { setDone({ text, from, free }); setStep(null); setCat(null); window.scrollTo(0, 0); }
   };
 
   if (step === 'cat') {
@@ -71,12 +71,13 @@ export default function CustomerAction({ customer, onStamp, onFree, onGoat, onNe
       <div style={{ position: 'relative', zIndex: 3, flex: 1, background: T.sheet, borderRadius: '30px 30px 0 0', padding: `20px 20px ${bottom === '0px' ? 24 : 48}px`, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {done ? <>
           <div role="status" style={{ background: T.green, color: T.ink, borderRadius: 16, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 19, fontWeight: 700 }}><Icon name="check" size={26} width={2.6} />{done.text}</div>
+          {done.free && card > 0 && <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.4, textAlign: 'center' }}>Bekleyen {card} davet damgası yeni bardağına eklendi</p>}
           <Button onClick={onNew} style={{ minHeight: 68, fontSize: 20 }}>Başka müşteri okut</Button>
           <TextButton color={T.muted} onClick={() => setDone(null)} style={{ alignSelf: 'center' }}>Bu müşteriyle devam et</TextButton>
         </> : <>
           {goat && <div style={{ background: T.gold, color: T.ink, borderRadius: 16, padding: '13px 16px', fontSize: 17, fontWeight: 700 }}>Kasada %10 indirim uygula</div>}
           {full
-            ? <Button kind="green" onClick={() => run(onFree, 'Ücretsiz kahve verildi')} disabled={busy || !!blocked} style={{ minHeight: 72, fontSize: 20 }}>{busy ? 'İşleniyor...' : 'Ücretsiz kahvesini ver'}</Button>
+            ? <Button kind="green" onClick={() => run(onFree, 'Ücretsiz kahve verildi', undefined, true)} disabled={busy || !!blocked} style={{ minHeight: 72, fontSize: 20 }}>{busy ? 'İşleniyor...' : 'Ücretsiz kahvesini ver'}</Button>
             : <Button onClick={() => { setStep('cat'); window.scrollTo(0, 0); }} disabled={busy || !!blocked} style={{ minHeight: 72, fontSize: 21 }}>Damga ekle</Button>}
           {goat && (customer.goatMonthlyUsed
             ? <p style={{ fontSize: 16, lineHeight: 1.4, color: T.muted, textAlign: 'center' }}>Bu ayın GOAT kahvesini kullandı</p>

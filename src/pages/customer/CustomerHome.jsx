@@ -87,7 +87,7 @@ export default function CustomerHome() {
             {isGoat && <span style={{ alignSelf: 'flex-start', background: T.ink, color: T.gold, fontSize: 15, fontWeight: 700, borderRadius: 9, padding: '6px 10px' }}>%10 indirim</span>}
           </div>
         </section>
-        {full && <Strip title="1 ücretsiz kahven hazır" text="Kasada söylemen yeterli" color={T.green} icon="gift" />}
+        {full && <Strip title="1 ücretsiz kahven hazır" text={userData.bonusWaiting > 0 ? `Kahveni alınca bekleyen ${userData.bonusWaiting} davet damgan yeni bardağına eklenir` : 'Kasada söylemen yeterli'} color={T.green} icon="gift" />}
         {isGoat && (userData.goatMonthlyUsed
           ? <p style={{ fontSize: 15, lineHeight: 1.4, color: T.muted, padding: '0 4px' }}>Bu ayın ücretsiz GOAT kahvesini kullandın, gelecek ay yenilenir.</p>
           : <Strip title="Bu ayın kahvesi hazır" text="Dilediğin bir kahve, kasada iste" color={T.gold} icon="gift" />)}

@@ -15,7 +15,7 @@ export default function Scan({ setCustomers, msg }) {
   if (sel) return (
     <CustomerAction key={sel.id} customer={sel} bottom={NAV_HEIGHT} onNew={() => { setSel(null); window.scrollTo(0, 0); }}
       onStamp={cat => attempt(async () => { const r = await addStamp({ customerId: sel.id, productCategory: cat, ...ADMIN }); return apply({ currentCard: r.currentCard, totalStamps: r.totalStamps, level: r.level }); })}
-      onFree={() => attempt(async () => { await redeemFree({ customerId: sel.id, ...ADMIN }); return apply({ currentCard: 0 }); })}
+      onFree={() => attempt(async () => { const r = await redeemFree({ customerId: sel.id, ...ADMIN }); return apply({ currentCard: r.currentCard, bonusWaiting: Math.max(0, (sel.bonusWaiting || 0) - r.currentCard) }); })}
       onGoat={() => attempt(async () => { await redeemGoatMonthly({ customerId: sel.id, ...ADMIN }); return apply({ goatMonthlyUsed: true }); })} />
   );
   return (

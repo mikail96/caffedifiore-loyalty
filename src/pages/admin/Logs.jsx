@@ -20,6 +20,7 @@ export default function Logs({ stampLogs, branches, loaded }) {
     l.timestamp?.toDate?.().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
     ['Admin QR', 'Admin', 'Referans Bonus'].includes(l.staffName) ? '' : l.staffName,
     branches[l.branchId]?.shortName || branches[l.branchId]?.name || '',
+    l.waiting ? 'yeni bardağı bekliyor' : l.bonusAdded > 0 ? `${l.bonusAdded} davet damgası eklendi` : '',
     l.productCategory ? STAMP_CATEGORIES.find(c => c.id === l.productCategory)?.name || l.productCategory : '',
   ].filter(Boolean).join(', ');
 
