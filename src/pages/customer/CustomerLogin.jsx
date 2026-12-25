@@ -6,6 +6,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { customerLogin, customerPasswordReset, registerCustomer, authErrorMessage, warmUp } from '../../services/authService.js';
 import { T, Header, IconButton, Button, TextButton, Field, Icon, Message, Title, page, SAFE_BOTTOM } from '../../ui/fiore.jsx';
 import { newSession } from '../../services/session.js';
+import { readInvite, clearInvite } from '../../services/invite.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 
 // 0555..., +90 555... veya 555... hangi biçimde yazılır ya da otomatik dolarsa dolsun 10 haneye indir
@@ -22,7 +23,7 @@ export default function CustomerLogin() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [birth, setBirth] = useState('');
-  const [refInput, setRefInput] = useState('');
+  const [refInput, setRefInput] = useState(readInvite); // davet linkinden geldiyse kod hazır
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -87,6 +88,7 @@ export default function CustomerLogin() {
     try {
       const mail = email.trim().toLowerCase();
       await registerCustomer({ phone: clean, name: name.trim(), email: mail, password, birthDate: birth || '', referralCode: refInput.trim() });
+      clearInvite();
       await signInWithEmailAndPassword(auth, mail, password);
       startSession();
 
@@ -121,6 +123,7 @@ export default function CustomerLogin() {
       <Header left={<IconButton name="back" label="Ana sayfaya dön" onClick={() => navigate('/')} />} />
       <form onSubmit={e => { e.preventDefault(); if (!loading) submit(); }} style={{ position: 'relative', zIndex: 2, marginTop: mode === 'register' ? 0 : 'min(76vw, 300px)', flex: 1, background: T.sheet, borderRadius: '30px 30px 0 0', padding: `28px 24px calc(22px + ${SAFE_BOTTOM})`, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <Title>{mode === 'login' ? 'Tekrar hoş geldin' : mode === 'register' ? 'Bardağın seni bekliyor' : 'Şifreni yenile'}</Title>
+        {mode === 'register' && location.state?.invited && refInput && <p style={{ fontSize: 17, lineHeight: 1.4, color: T.soft, marginTop: -8 }}>Arkadaşının davet kodu hazır, bilgilerini yazman yeterli.</p>}
         {mode === 'forgot' && <p style={{ fontSize: 17, lineHeight: 1.4, color: T.soft, marginTop: -8 }}>Telefon numaranı yaz, kayıtlı e-postana yenileme bağlantısı gönderelim.</p>}
 
         <Field label="Telefon numarası" prefix="+90" type="tel" placeholder="5XX XXX XX XX" name="username" autoComplete={mode === 'forgot' ? 'tel-national' : 'username'} value={phone} onChange={e => setPhone(cleanPhone(e.target.value))} inputMode="numeric" />

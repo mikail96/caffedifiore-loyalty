@@ -7,7 +7,7 @@
     ],
     "headers": [
       {
-        "regex": "^/((musteri|personel|admin|isletme)(/.*)?)?$",
+        "regex": "^/((musteri|davet|personel|admin|isletme)(/.*)?)?$",
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
       },
       {
