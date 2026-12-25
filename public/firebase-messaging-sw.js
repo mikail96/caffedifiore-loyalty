@@ -6,7 +6,7 @@ const CACHE_NAME = 'cdf-loyalty-__BUILD_VERSION__';
 const STATIC_ASSETS = ['/icons/logo-header.png', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS.map((u) => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -35,6 +35,12 @@ self.addEventListener('fetch', (event) => {
   if (event.request.url.includes('googleapis.com') || event.request.url.includes('firebase')) return;
 
   const url = new URL(event.request.url);
+
+  // Uygulama tanımı (ad, ikon) → her zaman sunucudan, yoksa ikon değişikliği telefona ulaşmaz
+  if (url.origin === self.location.origin && url.pathname === '/manifest.json') {
+    event.respondWith(fetch('/manifest.json', { cache: 'no-cache' }).catch(() => caches.match('/manifest.json')));
+    return;
+  }
 
   // HTML ve JS → her zaman network first, cache sadece offline için
   if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js')) {
