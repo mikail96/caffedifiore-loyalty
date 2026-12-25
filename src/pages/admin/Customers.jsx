@@ -15,7 +15,7 @@ const MiniCup = ({ n, gold }) => (
   </span>
 );
 
-function Detail({ c, setCustomers, setStampLogs, msg, onBack }) {
+function Detail({ c, customers, setCustomers, setStampLogs, msg, onBack }) {
   const [busy, setBusy] = useState(false);
   const card = c.currentCard || 0, goat = c.level === 'goat';
   const patch = (upd) => setCustomers(p => p.map(x => x.id === c.id ? { ...x, ...upd } : x));
@@ -31,7 +31,9 @@ function Detail({ c, setCustomers, setStampLogs, msg, onBack }) {
   const step = (label, sign, delta, off) => (
     <button type="button" aria-label={label} disabled={off || busy} onClick={() => adjust(delta)} style={{ width: 48, height: 48, border: 0, borderRadius: 14, background: delta > 0 ? T.orange : T.raised, color: delta > 0 ? T.ink : T.text, fontFamily: BODY, fontWeight: 700, fontSize: 26, lineHeight: 1, opacity: off ? 0.4 : 1, cursor: 'pointer' }}>{sign}</button>
   );
-  const info = [['Telefon', c.phone || '—'], ['E-posta', c.email || '—'], ['Davet kodu', c.referralCode || '—'], ['Toplam damga', c.totalStamps || 0], ['Kayıt', c.createdAt?.seconds ? new Date(c.createdAt.seconds * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—']];
+  const info = [['Telefon', c.phone || '—'], ['E-posta', c.email || '—'], ['Davet kodu', c.referralCode || '—'], ['Davet eden', c.referredBy ? customers.find(x => x.id === c.referredBy)?.name || 'Silinmiş üye' : 'Yok'], ['Toplam damga', c.totalStamps || 0], ['Kayıt', c.createdAt?.seconds ? new Date(c.createdAt.seconds * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—']];
+
+  const invited = customers.filter(x => x.referredBy === c.id);
 
   return (
     <main style={{ position: 'relative', padding: '0 20px 52px', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -49,6 +51,12 @@ function Detail({ c, setCustomers, setStampLogs, msg, onBack }) {
       <dl style={{ position: 'relative', zIndex: 2, background: T.sheet, borderRadius: 22, padding: '4px 18px' }}>
         {info.map(([l, v], i) => <div key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '13px 0', borderTop: i ? `1px solid ${T.line}` : 0, fontSize: 16 }}><dt style={{ color: T.muted, flex: 'none' }}>{l}</dt><dd style={{ fontWeight: 600, textAlign: 'right', overflowWrap: 'anywhere', minWidth: 0 }}>{v}</dd></div>)}
       </dl>
+      {invited.length > 0 && (
+        <section style={{ position: 'relative', zIndex: 2, background: T.sheet, borderRadius: 22, padding: '14px 18px 6px' }}>
+          <h2 style={{ fontFamily: HEAD, fontWeight: 800, fontSize: 22, lineHeight: 1.1 }}>Davet ettikleri</h2>
+          {invited.map((x, i) => <div key={x.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '12px 0', borderTop: i ? `1px solid ${T.line}` : 0, fontSize: 16 }}><span style={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{x.name}</span><span style={{ flex: 'none', color: (x.totalStamps || 0) > 0 ? T.green : T.muted }}>{(x.totalStamps || 0) > 0 ? 'İlk kahvesini aldı' : 'Henüz kahve almadı'}</span></div>)}
+        </section>
+      )}
       {card >= 7 && <Button kind="green" disabled={busy} onClick={() => run(async () => { await redeemFree({ customerId: c.id, staffId: 'admin', branchId: 'admin', isAdmin: true }); patch({ currentCard: 0 }); msg('Ücretsiz kahve verildi, bardak sıfırlandı'); })}>Ücretsiz kahvesini ver, bardağı sıfırla</Button>}
       {!goat ? (
         <Button kind="gold" disabled={busy} onClick={() => run(async () => { const upd = { level: 'goat', goatMonthlyUsed: false, manualGoat: true }; await updateDoc(doc(db, 'customers', c.id), upd); patch(upd); msg(`${c.name} artık GOAT`); })}>GOAT yap</Button>
@@ -70,7 +78,7 @@ export default function Customers({ customers, setCustomers, setStampLogs, msg, 
   const digits = search.replace(/\D/g, '').replace(/^0+/, '');
   const filtered = search.trim() ? customers.filter(c => low(c.name).includes(low(search.trim())) || (digits.length > 2 && (c.phone || '').includes(digits))) : customers;
   const current = open && customers.find(c => c.id === open);
-  if (current) return <Detail c={current} setCustomers={setCustomers} setStampLogs={setStampLogs} msg={msg} onBack={() => { setOpen(null); window.scrollTo(0, 0); }} />;
+  if (current) return <Detail c={current} customers={customers} setCustomers={setCustomers} setStampLogs={setStampLogs} msg={msg} onBack={() => { setOpen(null); window.scrollTo(0, 0); }} />;
 
   return (
     <main style={{ padding: '0 20px 52px', display: 'flex', flexDirection: 'column', gap: 12 }}>

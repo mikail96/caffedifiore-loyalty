@@ -129,6 +129,25 @@ async function customerPasswordReset(request) {
   return { maskedEmail: email.replace(/^(.{1,3}).*(@.*)$/, "$1***$2") };
 }
 
+// Davet kodu karşılaştırması: Türkçe klavyedeki İ/I, Ş/S gibi farklar ve 0/O, 1/I/L karışıklığı kodu bozmasın
+const TR = { İ: "I", I: "I", ı: "I", Ş: "S", Ğ: "G", Ü: "U", Ö: "O", Ç: "C", Â: "A", Î: "I", Û: "U" };
+const ascii = (s) => String(s || "").replace(/ı/g, "I").toUpperCase().replace(/[^A-Z0-9]/g, (c) => TR[c] || "").replace(/[^A-Z0-9]/g, "");
+const looseCode = (s) => ascii(s).replace(/O/g, "0").replace(/[IL]/g, "1");
+
+async function findReferrer(db, typed) {
+  const customers = db.collection("customers");
+  const exact = await customers.where("referralCode", "==", typed.toUpperCase()).limit(1).get();
+  if (!exact.empty) return exact.docs[0].id;
+  const wanted = looseCode(typed);
+  if (wanted.length < 5) return null;
+  const all = await customers.select("referralCode").get();
+  const hits = all.docs.filter((x) => looseCode(x.data().referralCode) === wanted);
+  return hits.length === 1 ? hits[0].id : null; // iki kişiye uyuyorsa tahmin etme
+}
+
+// Yeni kodlar yalnızca İngilizce harf içerir, karışan karakterler (0 O 1 I L) son dört hanede kullanılmaz
+const newCode = (name) => ascii(name).slice(0, 5) + Array.from(crypto.randomBytes(4), (b) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b % 31]).join("");
+
 /** Müşteri kaydı */
 async function registerCustomer(request) {
   const db = getFirestore(), auth = getAuth();
@@ -143,10 +162,11 @@ async function registerCustomer(request) {
   if ((await findCustomersByPhone(db, digits)).length > 0) throw new HttpsError("already-exists", "Bu telefon numarası zaten kayıtlı.");
 
   let referredBy = null;
-  const ref = str(d.referralCode, 30).toUpperCase();
+  const ref = str(d.referralCode, 30);
   if (ref) {
-    const r = await db.collection("customers").where("referralCode", "==", ref).limit(1).get();
-    if (!r.empty) referredBy = r.docs[0].id;
+    referredBy = await findReferrer(db, ref);
+    // Sessizce davetsiz kaydetme: kod yanlışsa düzeltme şansı ver
+    if (!referredBy) throw new HttpsError("invalid-argument", "Bu davet kodu bulunamadı. Kodu kontrol edin ya da boş bırakın.");
   }
 
   let user;
@@ -162,7 +182,7 @@ async function registerCustomer(request) {
     await db.collection("customers").doc(user.uid).set({
       name, phone: "+90" + digits, email, birthDate: birth || null,
       level: "misafir", currentCard: 0, totalStamps: 0, goatMonthlyUsed: false,
-      referralCode: name.toUpperCase().replace(/\s/g, "").slice(0, 5) + crypto.randomBytes(4).toString("hex").slice(0, 4).toUpperCase(),
+      referralCode: newCode(name),
       referredBy, referralCount: 0,
       qrSecret: crypto.randomBytes(9).toString("hex"),
       createdAt: FieldValue.serverTimestamp(),

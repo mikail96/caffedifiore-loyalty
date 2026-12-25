@@ -131,7 +131,7 @@ export default function CustomerLogin() {
         {mode === 'register' && <>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
             <Field label="Doğum tarihi" type="date" value={birth} onChange={e => setBirth(e.target.value)} />
-            <Field label="Davet kodu" placeholder="Varsa yaz" autoCapitalize="characters" value={refInput} onChange={e => setRefInput(e.target.value.toUpperCase())} maxLength={10} />
+            <Field label="Davet kodu" placeholder="Varsa yaz" autoCapitalize="characters" value={refInput} onChange={e => setRefInput(e.target.value.toUpperCase().replace(/\s/g, ''))} autoCorrect="off" autoComplete="off" maxLength={14} />
           </div>
           <p style={{ fontSize: 15, color: T.muted, marginTop: -6 }}>Doğum tarihi ve davet kodu isteğe bağlı.</p>
         </>}

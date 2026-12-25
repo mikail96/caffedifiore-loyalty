@@ -71,6 +71,23 @@ function resolveBranch(staff, requested) {
   return allowed.includes(requested) ? requested : (staff.branch || '');
 }
 
+// Davet edilen kişi ilk damgasını alınca davet edene +1. Transaction: aynı anda gelen başka damgayla çakışıp kaybolmasın
+async function rewardReferrer(referrerId) {
+  try {
+    const ref = db.collection('customers').doc(referrerId);
+    await db.runTransaction(async (t) => {
+      const rd = (await t.get(ref)).data();
+      if (!rd) return;
+      const card = Math.min((rd.currentCard || 0) + 1, 7), total = (rd.totalStamps || 0) + 1;
+      t.update(ref, { currentCard: card, totalStamps: total, level: calculateLevel(total, rd.level, rd.manualGoat), referralBonusCount: FieldValue.increment(1) });
+      t.create(db.collection('stampLogs').doc(), {
+        customerId: referrerId, customerName: rd.name, staffId: 'system', staffName: 'Referans Bonus', branchId: '',
+        type: 'referral_bonus', cardBefore: rd.currentCard || 0, cardAfter: card, timestamp: FieldValue.serverTimestamp(),
+      });
+    });
+  } catch (e) { console.error('Referans bonus hatası:', e); }
+}
+
 /**
  * Damga Ekle (Callable)
  */
@@ -138,24 +155,8 @@ exports.addStamp = onCall(REGION, warmable(async (request) => {
     } catch (e) { console.error('Staff sayaç hatası:', e.message); }
   }
 
-  // Referans bonusu
-  if (nt === 1 && cust.referredBy) {
-    try {
-      const refRef = db.collection('customers').doc(cust.referredBy);
-      const refSnap = await refRef.get();
-      if (refSnap.exists) {
-        const rd = refSnap.data();
-        const rnc = (rd.currentCard || 0) < 7 ? (rd.currentCard || 0) + 1 : rd.currentCard || 0;
-        const rnt = (rd.totalStamps || 0) + 1;
-        await refRef.update({ currentCard: rnc, totalStamps: rnt, level: calculateLevel(rnt, rd.level, rd.manualGoat), referralBonusCount: FieldValue.increment(1) });
-        await db.collection('stampLogs').add({
-          customerId: cust.referredBy, customerName: rd.name, staffId: 'system',
-          staffName: 'Referans Bonus', branchId: '', type: 'referral_bonus',
-          cardAfter: rnc, timestamp: FieldValue.serverTimestamp(),
-        });
-      }
-    } catch (e) { console.error('Referans bonus hatası:', e); }
-  }
+  // İlk damgada davet edene +1
+  if (nt === 1 && cust.referredBy) await rewardReferrer(cust.referredBy);
 
   return { success: true, currentCard: nc, totalStamps: nt, level: nl };
 }));
@@ -287,24 +288,8 @@ exports.adminAdjustStamp = onCall({ region: "europe-west1" }, async (request) =>
     });
   });
 
-  // Referans bonus: İlk damgada referans sahibine +1 damga
-  if (action === 'add' && nt === 1 && cust.referredBy) {
-    try {
-      const refRef = db.collection('customers').doc(cust.referredBy);
-      const refSnap = await refRef.get();
-      if (refSnap.exists) {
-        const rd = refSnap.data();
-        const rnc = (rd.currentCard || 0) < 7 ? (rd.currentCard || 0) + 1 : rd.currentCard || 0;
-        const rnt = (rd.totalStamps || 0) + 1;
-        await refRef.update({ currentCard: rnc, totalStamps: rnt, level: calculateLevel(rnt, rd.level, rd.manualGoat), referralBonusCount: FieldValue.increment(1) });
-        await db.collection('stampLogs').add({
-          customerId: cust.referredBy, customerName: rd.name, staffId: 'system',
-          staffName: 'Referans Bonus', branchId: '', type: 'referral_bonus',
-          cardAfter: rnc, timestamp: FieldValue.serverTimestamp(),
-        });
-      }
-    } catch (e) { console.error('Referans bonus hatası:', e); }
-  }
+  // İlk damgada davet edene +1
+  if (action === 'add' && nt === 1 && cust.referredBy) await rewardReferrer(cust.referredBy);
 
   return { success: true, currentCard: nc, totalStamps: nt, level: nl };
 });
