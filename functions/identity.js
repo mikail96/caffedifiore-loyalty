@@ -50,6 +50,23 @@ async function authSecret(db) {
   });
 }
 
+// Eski kayıtlarda PIN şifrelenmeden duruyor olabilir (Nisan 2026 öncesi); o da geçerlidir, girişte şifrelenir
+const isPlainPin = (stored) => /^\d{1,4}$/.test(String(stored ?? "").trim());
+const pinMatches = (stored, pin) => stored === hashPin(pin) || (isPlainPin(stored) && String(stored).trim().padStart(4, "0") === pin);
+// "İrem.Şen", "irem.sen", "irem sen" aynı kişidir
+const looseUser = (v) => String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]/g, "");
+
+/** Kullanıcı adıyla aktif personeli bul: önce birebir, yoksa yazım farkını yok sayarak (tek kişiye uyuyorsa) */
+async function findStaff(db, username, pin) {
+  const exact = (await db.collection("staff").where("username", "==", username).where("status", "==", "active").get()).docs;
+  if (exact.length) return exact.find((d) => pinMatches(d.data().pin, pin)) || exact[0];
+  const wanted = looseUser(username);
+  if (!wanted) return undefined;
+  const all = (await db.collection("staff").where("status", "==", "active").get()).docs;
+  const hits = all.filter((d) => looseUser(d.data().username) === wanted);
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
 /** Personel girişi: PIN sunucuda kontrol edilir, karşılığında Firebase Auth oturum bilgisi döner */
 async function staffLogin(request) {
   const db = getFirestore(), auth = getAuth();
@@ -57,28 +74,29 @@ async function staffLogin(request) {
   const pin = str(request.data?.pin, 10);
   if (!username || !/^\d{4}$/.test(pin)) throw new HttpsError("invalid-argument", "Kullanıcı adı ve 4 haneli PIN girin");
 
-  const snap = await db.collection("staff").where("username", "==", username).where("status", "==", "active").limit(1).get();
-  const staffDoc = snap.docs[0];
+  const staffDoc = await findStaff(db, username, pin);
   // Sayaç PIN'e bağlı: admin PIN'i değiştirince kilit de kalkar
-  const attemptRef = db.collection("loginAttempts").doc("staff_" + sha256(`${username}:${staffDoc?.data().pin || ""}`).slice(0, 32));
+  const attemptRef = db.collection("loginAttempts").doc("staff_" + sha256(`${staffDoc?.id || username}:${staffDoc?.data().pin || ""}`).slice(0, 32));
   const now = Date.now();
   const att = (await attemptRef.get()).data() || {};
   if (att.lockedUntilMs > now) {
     throw new HttpsError("resource-exhausted", `Çok fazla yanlış deneme. ${Math.ceil((att.lockedUntilMs - now) / 60000)} dk bekleyin.`);
   }
 
-  if (!staffDoc || staffDoc.data().pin !== hashPin(pin)) {
+  if (!staffDoc || !pinMatches(staffDoc.data().pin, pin)) {
     // Kilit süresi dolduysa sayaç baştan başlar
     const count = (att.lockedUntilMs ? 0 : att.attempts || 0) + 1;
     await attemptRef.set({ attempts: count, lockedUntilMs: count >= MAX_ATTEMPTS ? now + LOCK_MS : 0, lastAttempt: FieldValue.serverTimestamp() });
     throw new HttpsError("permission-denied", staffDoc ? "PIN hatalı" : "Kullanıcı bulunamadı");
   }
   if (att.attempts) await attemptRef.delete();
+  const storedPin = hashPin(pin);
+  if (staffDoc.data().pin !== storedPin) await staffDoc.ref.update({ pin: storedPin });
 
   const uid = STAFF_PREFIX + staffDoc.id;
   const email = `${uid}@personel.caffedifiore-loyalty.firebaseapp.com`.toLowerCase();
   // PIN değişince türetilen parola da değişir → eski oturumlar düşer
-  const password = crypto.createHmac("sha256", await authSecret(db)).update(`${staffDoc.id}:${staffDoc.data().pin}`).digest("hex");
+  const password = crypto.createHmac("sha256", await authSecret(db)).update(`${staffDoc.id}:${storedPin}`).digest("hex");
   const signIn = await identityToolkit("signInWithPassword", { email, password, returnSecureToken: false });
   if (!signIn.ok) {
     try {
