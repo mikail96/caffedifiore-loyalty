@@ -17,7 +17,7 @@ export default function Campaigns({ campaigns, setCampaigns, msg }) {
     run(async () => {
       const data = { title: form.title.trim(), description: form.desc.trim(), target: form.target, active: true };
       const ref = await addDoc(collection(db, 'campaigns'), { ...data, createdAt: serverTimestamp() });
-      setCampaigns(p => [{ id: ref.id, ...data, createdAt: { seconds: Date.now() / 1000 } }, ...p]);
+      setCampaigns(p => [{ id: ref.id, ...data, createdAt: { seconds: Date.now() / 1000 } }, ...p.filter(x => x.id !== ref.id)]);
       setForm(BLANK); msg('Kampanya yayınlandı'); window.scrollTo(0, 0);
     });
   };

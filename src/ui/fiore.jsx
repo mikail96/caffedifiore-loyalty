@@ -17,7 +17,8 @@ export const SAFE_BOTTOM = 'env(safe-area-inset-bottom, 0px)';
 // Bardak sahnesindeki ölçüler 390 genişliğe göre çizildi. Kısa ekranda birlikte küçülür ki
 // alttaki kasa QR'ı kaydırmadan tam görünsün (385px = üst başlık + QR kartı + alt menü)
 export const VH = 'var(--vh, 100vh)';
-export const u = (n) => `calc(max(230px, min(100vw, 480px, (${VH} - 385px - ${SAFE_TOP} - ${SAFE_BOTTOM}) * 1.02)) * ${n / 390})`;
+// --ust: bardağın üstüne gelen kampanya şeridinin yüksekliği (yoksa 0)
+export const u = (n) => `calc(max(var(--enaz, 230px), min(100vw, 480px, (${VH} - 385px - var(--ust, 0px) - ${SAFE_TOP} - ${SAFE_BOTTOM}) * 1.02)) * ${n / 390})`;
 
 const PATHS = {
   cup: 'M6 8l1.3 12h9.4L18 8M4.500 8h15M7 5h10l1 3H6z',
